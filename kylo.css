@@ -46,3 +46,4 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offs
   .doc .h1{font-size:36px}
 }
 @media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+a svg.kylo-logo{height:28px;width:auto;display:block;flex:none;overflow:visible}
