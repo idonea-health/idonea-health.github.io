@@ -1,91 +1,424 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>Kylo Health</title>
 <meta name="description" content="Kylo Health finds the patients who qualify for a clinical trial inside a practice's own records, and stays with each one until they enroll.">
-<meta name="theme-color" content="#2A2826">
+<meta name="theme-color" content="#F3F5F1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/mukta-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/kylo.css">
+<title>Kylo Health</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@200;300;400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
 <style>
-/* Layout: a dark cover column (logo, mark, headline, lead) beside the letter, like a book's cover and first page. */
-.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);min-height:100vh}
-.cover{background:var(--surface-inverse);color:var(--ink-inverse);position:sticky;top:0;align-self:start;height:100vh;height:100svh;overflow:hidden;
-  display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:36px 56px clamp(28px,6vh,56px)}
-.cover .btn{display:none}
-.hero-mark{width:clamp(64px,13vh,120px);height:clamp(64px,13vh,120px)}
-.cover-top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px}
-.cover .h1{font-size:clamp(30px,min(3.9vw,6.6vh),58px);line-height:1.04;margin-top:clamp(20px,4.5vh,40px)}
-.lead{font-size:clamp(17px,2.4vh,21px);line-height:1.5;margin:clamp(12px,2.4vh,22px) 0 0;color:var(--ink-inverse-muted);max-width:26em}
-.page{padding:36px 56px 0 72px;display:flex;flex-direction:column;min-height:100vh}
-.page-top{display:flex;justify-content:flex-end}
-.letter{max-width:616px;margin-top:clamp(40px,9vh,84px);flex:1}
-.page .foot-wrap{margin-top:48px}
-.letter p{margin:0 0 18px}
-.sign{margin-top:30px}
+:root{
+  --paper:#F3F5F1; --paper-2:#E8EBE5; --ink:#2A2826; --stone:#626963; --line:#CDD2CA;
+  --ochre:#B5733A; --deep:#161A18; --deep-line:#333A36; --deep-text:#C9CFC8;
+  --w:1180px; --pad:clamp(20px,4vw,48px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
+body{font-family:'Mukta',sans-serif;background:var(--paper);color:var(--ink);font-size:18px;line-height:1.5;overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ochre);outline-offset:3px}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 var(--pad)}
+.fig-cap{font-family:'STIX Two Text',serif;font-style:italic;font-size:16px;line-height:1.4;color:var(--stone);max-width:62ch}
+.fig-cap b{font-style:normal;font-weight:400;color:var(--ink)}
 
-/* The way in: a dot passes both entrances and becomes the sanctum. Plays once; rests on the finished mark. */
-.hero-mark .dot{transform-box:fill-box;transform-origin:center;animation:wi-move 3.6s cubic-bezier(.5,0,.2,1) .5s 1 both}
-.hero-mark .trail{stroke-dasharray:100;animation:wi-trail 3.6s ease-in-out .5s 1 both}
-.hero-mark .centre{transform-box:fill-box;transform-origin:center;animation:wi-land 3.6s ease-out .5s 1 both}
-@keyframes wi-move{0%{transform:translateY(62px);opacity:0}12%{opacity:1;transform:translateY(62px)}78%{transform:translateY(0);opacity:1}88%,100%{transform:translateY(0);opacity:0}}
-@keyframes wi-trail{0%,12%{stroke-dashoffset:100;opacity:.55}78%{stroke-dashoffset:0;opacity:.55}100%{stroke-dashoffset:0;opacity:0}}
-@keyframes wi-land{0%,80%{transform:scale(.4);opacity:0}90%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;gap:28px;height:60px}
+.mark{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:26px;letter-spacing:-.04em;text-decoration:none;margin-right:auto;line-height:1}
+.lg{width:26px;height:26px;overflow:visible;flex:none}
+.nav-links{display:flex;gap:26px;font-size:16px}
+.nav-links a{text-decoration:none;color:var(--stone);transition:color .15s}
+.nav-links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 18px;font:500 16px 'Mukta',sans-serif;text-decoration:none;border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:2px;transition:background .15s,color .15s}
+.btn:hover{background:transparent;color:var(--ink)}
+.btn.quiet{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.quiet:hover{border-color:var(--ink)}
+@media(max-width:860px){.nav-links{display:none}}
 
-@media (max-width:900px){
-  .split{grid-template-columns:1fr}
-  .cover{position:relative;height:auto;overflow:visible;padding:20px 24px 40px;gap:32px;
-    padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
-  .cover .h1{font-size:38px;margin-top:28px}
-  .lead{font-size:19px}
-  .hero-mark{width:88px;height:88px}
-  .cover .btn{display:inline-flex}
-  .page-top{display:none}
-  .page{min-height:0}
-  .letter{margin-top:0}
-  .page{padding:36px 24px 0;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+/* hero */
+.hero{padding-top:clamp(48px,8vw,104px)}
+.hero h1{font-weight:300;font-size:clamp(38px,6.1vw,86px);line-height:1.02;letter-spacing:-.028em;max-width:15ch}
+.hero-row{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px;align-items:end;margin-top:8px}
+.hero-side p{font-size:20px;line-height:1.45;max-width:38ch}
+.hero-cta{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+
+.status{display:none;align-items:baseline;gap:10px;margin-top:20px;font-size:16px;color:var(--stone);max-width:40ch}
+.status i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ochre);transform:translateY(-1px);animation:live 2.4s ease-in-out infinite}
+@keyframes live{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--ochre) 0%,transparent)}0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ochre) 45%,transparent)}}
+@media(max-width:860px){.hero-row{grid-template-columns:1fr;gap:20px}}
+
+/* figure 1 */
+.fig1{margin-top:clamp(36px,6vw,72px)}
+.flow-box{position:relative;overflow:hidden;height:clamp(280px,36vw,440px);border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+#flow{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gate-labels{position:absolute;inset:0;pointer-events:none;font-size:13px;line-height:1.15;color:var(--stone)}
+.gate-labels span{position:absolute;top:10px;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.gate-labels .src{left:9%;} .gate-labels .list{left:93%}
+@media(max-width:760px){.gate-labels .g,.gate-labels .src,.gate-labels .list{font-size:0}.gate-labels span::before{content:attr(data-n);font-size:12px}.gate-labels .src{left:10%}.gate-labels .list{left:92%}}
+.axis{display:grid;grid-template-columns:20fr 48fr 14fr 18fr;font-size:14px;color:var(--stone)}
+.axis div{padding:8px 0 0 8px;border-left:1px solid var(--ink);height:26px}
+.axis div:last-child{border-right:1px solid var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin:22px 0 10px;font-size:15px;color:var(--stone)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.k{width:9px;height:9px;border-radius:50%;display:inline-block}
+.k.met{background:var(--ink)} .k.unk{border:1.5px solid var(--ink)} .k.conf{background:var(--ochre)} .k.out{background:var(--line)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:clamp(40px,6vw,72px);border-top:1px solid var(--line)}
+.step{padding:20px 24px 8px 0;border-right:1px solid var(--line);margin-right:24px}
+.step:last-child{border-right:0;margin-right:0}
+.step .n{font-family:'STIX Two Text',serif;font-style:italic;font-size:22px;color:var(--ochre)}
+.step h3{font-size:24px;font-weight:500;letter-spacing:-.01em;margin:2px 0 6px}
+.step p{font-size:17px;color:var(--stone);line-height:1.45}
+@media(max-width:860px){.steps{grid-template-columns:1fr 1fr}.step:nth-child(2){border-right:0;margin-right:0}.step{padding-bottom:22px}}
+@media(max-width:520px){.steps{grid-template-columns:1fr}.step{border-right:0;margin-right:0;border-bottom:1px solid var(--line)}}
+
+section{padding:clamp(72px,10vw,136px) 0 0}
+h2{font-weight:300;font-size:clamp(30px,4vw,52px);line-height:1.06;letter-spacing:-.022em}
+
+/* figure 2 */
+.lead2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,5vw,72px);align-items:end}
+.lead2 h2{max-width:13ch}
+.lead2 p{font-size:20px;line-height:1.45;max-width:44ch}
+.fig2{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);margin-top:36px;border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.measures{padding:10px 28px 10px 0;border-right:1px solid var(--line)}
+.m{display:grid;grid-template-columns:150px minmax(0,1fr) 92px;gap:16px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);transition:opacity .45s}
+.m:last-child{border-bottom:0}
+.m.dim{opacity:.22}
+.m .nm{font-size:16.5px}
+.m .last{font-size:16.5px;text-align:right;font-variant-numeric:tabular-nums;color:var(--stone)}
+.m svg{width:100%;height:38px;display:block;overflow:visible}
+.m path{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.m path.gap{stroke-dasharray:2 5;stroke:var(--stone)}
+.m path.draw{stroke-dasharray:1;stroke-dashoffset:1}
+.fig2.on .m path.draw{stroke-dashoffset:0;transition:stroke-dashoffset 1.4s cubic-bezier(.3,.7,.2,1)}
+.m circle{fill:var(--ink)} .m circle.open{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+.trials{display:flex;flex-direction:column}
+.t{flex:1;display:block;width:100%;padding:16px 0 16px 28px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative}
+.t:last-child{border-bottom:0}
+.t::before{content:"";position:absolute;left:0;top:-1px;bottom:-1px;width:3px;background:var(--ink);transform:scaleY(0);transition:transform .3s}
+.t[aria-pressed="true"]::before{transform:scaleY(1)}
+.t b{display:block;font-weight:500;font-size:19px}
+.t .tier{display:flex;justify-content:space-between;font-size:15px;color:var(--stone);margin-top:2px}
+.bar{height:3px;background:var(--line);margin-top:10px;position:relative}
+.bar i{position:absolute;inset:0;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.t.c .bar i{background:var(--ochre)}
+.fig2.on .bar i{transform:scaleX(var(--f))}
+@media(max-width:860px){.lead2{grid-template-columns:1fr}.fig2{grid-template-columns:1fr}.measures{border-right:0;padding-right:0;border-bottom:1px solid var(--ink)}.t{padding-left:16px}.m{grid-template-columns:104px minmax(0,1fr) 74px;gap:10px}.m .nm,.m .last{font-size:15px}}
+
+/* audiences */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,72px);margin-top:8px}
+.two h2{font-size:clamp(26px,3vw,38px);margin-bottom:12px}
+.two p{font-size:20px;line-height:1.45;max-width:36ch}
+.two>div{padding-top:22px;border-top:1px solid var(--ink)}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+
+/* security */
+.sec{background:var(--deep);color:var(--deep-text);margin-top:clamp(72px,10vw,136px);padding:clamp(64px,9vw,120px) 0}
+.sec h2{color:#F3F5F1;max-width:16ch}
+.sec-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,5vw,72px);margin-top:40px;align-items:start}
+.sec ul{list-style:none}
+.sec li{padding:15px 0;border-top:1px solid var(--deep-line);font-size:19px;line-height:1.4;color:#E4E8E2}
+.sec li:last-child{border-bottom:1px solid var(--deep-line)}
+.sec .fig-cap{color:#8E968F;margin-top:14px}.sec .fig-cap b{color:var(--deep-text)}
+.bound{width:100%;height:auto;display:block}
+.bound text{font-family:'Mukta',sans-serif}
+.tok{animation:cross 5.2s linear infinite;opacity:0}
+.tok.b{animation-delay:1.7s}.tok.c{animation-delay:3.4s}
+@keyframes cross{0%{transform:translateX(0);opacity:0}8%{opacity:1}78%{opacity:1}100%{transform:translateX(250px);opacity:0}}
+.rec{animation:bump 5.2s ease-in-out infinite}
+.rec.b{animation-delay:1.3s}.rec.c{animation-delay:2.9s}
+@keyframes bump{0%,100%{transform:translateX(0)}40%{transform:translateX(54px)}48%{transform:translateX(46px)}60%{transform:translateX(0)}}
+@media(max-width:860px){.sec-grid{grid-template-columns:1fr}}
+
+/* why + close */
+.why{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(24px,5vw,72px)}
+.why p{font-size:clamp(20px,2.1vw,26px);line-height:1.4;font-weight:300;max-width:34em}
+.why p+p{margin-top:18px}
+@media(max-width:760px){.why{grid-template-columns:1fr}}
+.close{padding-bottom:clamp(72px,10vw,128px)}
+.close-in{border-top:1px solid var(--ink);padding-top:28px;display:flex;justify-content:space-between;align-items:flex-end;gap:28px;flex-wrap:wrap}
+.close p{font-weight:300;font-size:clamp(26px,3.4vw,44px);line-height:1.1;letter-spacing:-.02em;max-width:20ch}
+.close .hero-cta{margin:0}
+footer{border-top:1px solid var(--line);padding:22px 0 30px;font-size:15px;color:var(--stone)}
+footer .wrap{display:flex;gap:24px;flex-wrap:wrap}
+footer span{margin-right:auto;color:var(--ink);display:inline-flex;align-items:center;gap:8px}footer .lg{width:18px;height:18px}
+footer a{text-decoration:none}footer a:hover{color:var(--ink)}
+
+.rise{opacity:0;transform:translateY(14px)}
+.loaded .rise{opacity:1;transform:none;transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.loaded .rise.d1{transition-delay:.08s}.loaded .rise.d2{transition-delay:.18s}.loaded .rise.d3{transition-delay:.3s}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .rise{opacity:1;transform:none}
+  .status i,.tok,.rec{animation:none}.tok{opacity:1}
+  .hit::after{transition:none}
 }
 </style>
 </head>
 <body>
-<div class="split">
-<aside class="cover inverse">
-  <div class="cover-top">
-    <a class="logo" href="/" aria-label="Kylo Health home">
-      <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true" style="overflow:visible"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="#ECE8E1" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="#ECE8E1" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg>
-      <span class="wm">kylo</span>
-    </a>
-    <a class="btn" href="/signin.html">Sign in</a>
+
+<header class="nav"><div class="wrap nav-in">
+  <a class="mark" href="#top" aria-label="Kylo Health, home"><svg class="lg" viewBox="0 0 100 100" aria-hidden="true"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg><span>kylo</span></a>
+  <nav class="nav-links" aria-label="Primary">
+    <a href="#how">How it works</a><a href="#sites">For sites</a><a href="#sponsors">For sponsors</a><a href="#security">Security</a><a href="/signin.html">Sign in</a>
+  </nav>
+  <a class="btn" href="https://calendly.com/nilesh-kylohealth/30min">Book a demo</a>
+</div></header>
+
+<main id="top">
+<div class="hero wrap">
+  <div class="hero-row">
+    <h1 class="rise">Clinical trial infrastructure for the next generation of medicine.</h1>
+    <div class="hero-side rise d1">
+      <p>Kylo works inside a medical practice's own records to find the patients who qualify for a clinical trial, then stays with each one until they enroll.</p>
+      <div class="hero-cta"><a class="btn" href="https://calendly.com/nilesh-kylohealth/30min">Book a demo</a><a class="btn quiet" href="/signin.html">Sign in</a></div>
+    </div>
   </div>
-  <div>
-    <svg class="hero-mark" width="120" height="120" viewBox="0 0 100 100" role="img" aria-label="Kylo" style="overflow:visible">
-      <path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="#ECE8E1" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
-      <path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="#ECE8E1" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
-      <path class="trail" pathLength="100" d="M50 112 V52" fill="none" stroke="#B5733A" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
-      <circle class="dot" cx="50" cy="50" r="7" fill="#B5733A" opacity="0"/>
-      <rect class="centre" x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/>
-    </svg>
-    <h1 class="h1">Clinical trial infrastructure for the next generation of medicine.</h1>
-    <p class="lead">Kylo works inside a medical practice's own records to find the patients who qualify for a clinical trial, then stays with each one until they enroll. We are live at our first practice, starting with metabolic disease.</p>
-  </div>
-</aside>
-<main class="page">
-  <div class="page-top"><a class="btn" href="/signin.html">Sign in</a></div>
-  <div class="letter">
-    <p>Capital is pouring into AI drug discovery. Every one of those drugs still has to be tested in people, and the trial system is not growing to meet them. If AI delivers even part of what is being funded, more drugs will compete for the same patients and the same sites.</p>
-    <p>We start where patients are found: inside the practice. Kylo reads a practice's own records and gives its research team a ranked list of patients for a specific trial, with the evidence behind every criterion. A matching tool stops at a list. We stay with every patient until enrollment.</p>
-    <p>We are starting in metabolic disease, with community gastroenterology practices, where most patients are treated and few trials are run. Every practice we connect stays connected, so its next trial starts on records we already understand.</p>
-    <p>Fixed rules decide eligibility, a person confirms every decision, and patient data stays with the practice.</p>
-    <p>If you run trials, sponsor them, or want to help build this, we would like to hear from you.</p>
-    <p class="sign">Nilesh and the team at Kylo Health<br><a href="mailto:nilesh@kylohealth.ai">nilesh@kylohealth.ai</a></p>
-  </div>
-  <div class="foot-wrap"><footer class="foot"><span>Kylo Health</span><nav><a href="mailto:nilesh@kylohealth.ai">Contact</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></footer></div>
-</main>
+
+  <figure class="fig1 rise d2" id="how">
+    <div class="flow-box">
+      <canvas id="flow" role="img" aria-label="Animated illustration: dots representing patients move from a practice's records through five layers of evidence. Dots with a gap in the record stay in as hollow rings, a person confirms them, and the ones that fit settle into a ranked list."></canvas>
+      <div class="gate-labels" aria-hidden="true">
+        <span class="src" data-n="Records">Practice records</span>
+        <span class="g" data-n="1" style="left:27%">Diagnoses</span>
+        <span class="g" data-n="2" style="left:36%">Labs</span>
+        <span class="g" data-n="3" style="left:45%">Imaging</span>
+        <span class="g" data-n="4" style="left:54%">Medicines</span>
+        <span class="g" data-n="5" style="left:63%">Notes</span>
+        <span class="g" data-n="✓" style="left:75%">A person confirms</span>
+        <span class="list" data-n="List">Ranked list</span>
+      </div>
+    </div>
+    <div class="axis" aria-hidden="true"><div>1 Connect</div><div>2 Profile</div><div>3 Match</div><div>4 Enroll</div></div>
+    <div class="legend">
+      <span><i class="k met"></i>Fits the trial</span>
+      <span><i class="k unk"></i>Gap in the record, kept in</span>
+      <span><i class="k conf"></i>Confirmed by a person</span>
+    </div>
+    <figcaption class="fig-cap"><b>Fig. 1.</b> One practice, one trial. An illustration with made-up data.</figcaption>
+
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3>Connect</h3><p>Read-only, inside the practice's own environment.</p></div>
+      <div class="step"><div class="n">2</div><h3>Profile</h3><p>Every patient becomes a structured profile, built from coded data and the documents around it.</p></div>
+      <div class="step"><div class="n">3</div><h3>Match</h3><p>Each trial is a question asked of those profiles. A gap is flagged, never treated as a no.</p></div>
+      <div class="step"><div class="n">4</div><h3>Enroll</h3><p>A person confirms every decision, and we stay with each patient until enrollment.</p></div>
+    </div>
+  </figure>
 </div>
+
+<section class="wrap" id="profile">
+  <div class="lead2">
+    <h2>We profile the patient, then ask the trial.</h2>
+    <p>Most tools take one trial's inclusion and exclusion criteria and run them against the chart. Kylo starts from the patient. It builds a profile of everyone in the practice, so each new trial starts from what is already understood.</p>
+  </div>
+  <figure>
+    <div class="fig2">
+      <div class="measures" id="measures"></div>
+      <div class="trials" id="trials"></div>
+    </div>
+    <figcaption class="fig-cap" style="margin-top:14px"><b>Fig. 2.</b> One patient's profile, read against three trials. Select a trial to see what it draws on. A made-up example.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap">
+  <div class="two">
+    <div id="sites"><h2>For research sites</h2><p>A ranked list of patients for each trial, with the evidence behind every criterion, so coordinators spend their time on patients, not charts.</p></div>
+    <div id="sponsors"><h2>For sponsors and CROs</h2><p>Candidates found inside community practices, where most patients are treated and few trials are run. Every practice we connect stays connected, so its next trial starts on records we already understand.</p></div>
+  </div>
+</section>
+
+<div class="sec" id="security"><div class="wrap">
+  <h2>Patient data stays with the practice</h2>
+  <div class="sec-grid">
+    <figure>
+      <svg class="bound" viewBox="0 0 520 300" role="img" aria-label="Diagram: patient records stay inside the practice's own cloud account. Only counts cross the boundary.">
+        <rect x="14" y="20" width="300" height="250" fill="none" stroke="#C9CFC8" stroke-width="1.2"/>
+        <text x="26" y="44" fill="#C9CFC8" font-size="14">The practice's own cloud account</text>
+        <text x="338" y="44" fill="#8E968F" font-size="14">Outside the practice</text>
+        <g fill="#5A625C" id="grid"></g>
+        <g fill="#E4E8E2"><circle class="rec" cx="212" cy="112" r="4"/><circle class="rec b" cx="212" cy="160" r="4"/><circle class="rec c" cx="212" cy="208" r="4"/></g>
+        <line x1="314" y1="20" x2="314" y2="270" stroke="#B5733A" stroke-width="2"/>
+        <g font-size="15" fill="#E0A552" font-family="Mukta">
+          <text class="tok" x="232" y="118">n = 41</text><text class="tok b" x="232" y="166">n = 6</text><text class="tok c" x="232" y="214">n = 12</text>
+        </g>
+      </svg>
+      <figcaption class="fig-cap"><b>Fig. 3.</b> Records stop at the boundary. Only counts cross it.</figcaption>
+    </figure>
+    <ul>
+      <li>A business associate agreement before any record is touched.</li>
+      <li>Read-only access, revocable by the practice at any time.</li>
+      <li>Only counts ever leave.</li>
+    </ul>
+  </div>
+</div></div>
+
+<section class="wrap">
+  <div class="why">
+    <h2>Why we are building Kylo</h2>
+    <div>
+      <p>Capital is pouring into AI drug discovery. Every one of those drugs still has to be tested in people, and the trial system is not growing to meet them. If AI delivers even part of what is being funded, more drugs will compete for the same patients and the same sites.</p>
+      <p>We start where patients are found: inside the practice.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap close">
+  <div class="close-in">
+    <p>If you run trials, sponsor them, or want to help build this, we would like to hear from you.</p>
+    <div class="hero-cta"><a class="btn" href="https://calendly.com/nilesh-kylohealth/30min">Book a demo</a><a class="btn quiet" href="mailto:nilesh@kylohealth.ai">nilesh@kylohealth.ai</a></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span><svg class="lg" viewBox="0 0 100 100" aria-hidden="true"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg>Kylo Health</span><a href="mailto:nilesh@kylohealth.ai">Contact</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div></footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  requestAnimationFrame(function(){ document.documentElement.classList.add('loaded'); });
+
+  /* ---------- Fig. 1: records through criteria ---------- */
+  var cv = document.getElementById('flow'), ctx = cv.getContext('2d');
+  var W = 0, H = 0, INK = '#2A2826', OCH = '#B5733A', LINE = '#CDD2CA';
+  var GATES = [.27,.36,.45,.54,.63], CONFIRM = .75, DOCK = .885, SRC = .18, SLOTS = 9;
+  var parts = [], slots = [], t = 0, spawnAcc = 0, clearAt = 0, fade = 1, seed = 7;
+  function rnd(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  function size(){
+    var d = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+    W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d,0,0,d,0,0);
+  }
+  function slotY(i){ return H * .2 + i * (H * .66 / (SLOTS - 1)); }
+  function spawn(){
+    var cols = 9, rows = 12, c = Math.floor(rnd() * cols), r = Math.floor(rnd() * rows);
+    parts.push({ x: W * (.02 + c * (SRC - .04) / (cols - 1)), y: H * .2 + r * (H * .66 / (rows - 1)), v: 62 + rnd() * 46,
+      st: 'met', g: 0, hold: 0, a: 1, vy: 0, slot: -1, wait: rnd() * .5 });
+  }
+  function step(dt){
+    t += dt; spawnAcc += dt * 6.5;
+    while (spawnAcc > 1){ spawnAcc -= 1; if (parts.length < 150) spawn(); }
+    if (slots.length >= SLOTS && !clearAt) clearAt = t + 2.2;
+    if (clearAt && t > clearAt){ fade -= dt * 1.6; if (fade <= 0){ slots = []; parts = parts.filter(function(p){ return p.slot < 0; }); fade = 1; clearAt = 0; } }
+    for (var i = parts.length - 1; i >= 0; i--){
+      var p = parts[i];
+      if (p.slot >= 0) continue;
+      if (p.wait > 0){ p.wait -= dt; continue; }
+      if (p.st === 'out'){ p.vy += 220 * dt; p.y += p.vy * dt; p.x += p.v * .35 * dt; p.a -= dt * 1.5; if (p.a <= 0) parts.splice(i,1); continue; }
+      if (p.hold > 0){ p.hold -= dt; if (p.hold <= 0) p.st = 'conf'; continue; }
+      var nx = p.x + p.v * dt;
+      if (p.g < GATES.length && nx >= GATES[p.g] * W){
+        var k = rnd(); p.g++;
+        if (k < .23){ p.st = 'out'; p.vy = -30; continue; }
+        if (k < .40 && p.st === 'met') p.st = 'unk';
+      }
+      if (p.st === 'unk' && p.x < CONFIRM * W && nx >= CONFIRM * W){ p.x = CONFIRM * W; p.hold = .85; p.ring = 0; continue; }
+      if (nx > CONFIRM * W){
+        if (p.target == null) p.target = slots.length < SLOTS && !clearAt ? slots.length : -2, p.target >= 0 && slots.push(p);
+        if (p.target >= 0){ p.y += (slotY(p.target) - p.y) * Math.min(1, dt * 5); }
+      }
+      p.x = nx;
+      if (p.target >= 0 && p.x >= DOCK * W){ p.x = DOCK * W; p.y = slotY(p.target); p.slot = p.target; p.born = t; }
+      else if (p.target === -2 && p.x > DOCK * W - 30){ p.a -= dt * 3; if (p.a <= 0) parts.splice(i,1); }
+    }
+  }
+  function dot(p, r){
+    ctx.globalAlpha = Math.max(0, p.a) * (p.slot >= 0 ? fade : 1);
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.2832);
+    if (p.st === 'unk'){ ctx.lineWidth = 1.3; ctx.strokeStyle = INK; ctx.stroke(); }
+    else { ctx.fillStyle = p.st === 'conf' ? OCH : p.st === 'out' ? '#9AA29B' : INK; ctx.fill(); }
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    var r = W < 640 ? 2.3 : 3, i;
+    ctx.globalAlpha = 1; ctx.fillStyle = LINE;
+    for (var c = 0; c < 9; c++) for (var q = 0; q < 12; q++){ ctx.beginPath(); ctx.arc(W * (.02 + c * (SRC - .04) / 8), H * .2 + q * (H * .66 / 11), r * .62, 0, 6.2832); ctx.fill(); }
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+    GATES.forEach(function(g){ ctx.beginPath(); ctx.moveTo(Math.round(g * W) + .5, H * .13); ctx.lineTo(Math.round(g * W) + .5, H * .93); ctx.stroke(); });
+    ctx.strokeStyle = OCH; ctx.setLineDash([3,4]); ctx.beginPath(); ctx.moveTo(Math.round(CONFIRM * W) + .5, H * .13); ctx.lineTo(Math.round(CONFIRM * W) + .5, H * .93); ctx.stroke(); ctx.setLineDash([]);
+    for (i = 0; i < parts.length; i++){
+      var p = parts[i]; if (p.wait > 0) continue;
+      if (p.hold > 0){ var k = 1 - p.hold / .85; ctx.globalAlpha = (1 - k) * .7; ctx.strokeStyle = OCH; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, r + k * 12, 0, 6.2832); ctx.stroke(); }
+      dot(p, r);
+      if (p.slot >= 0){
+        var grow = Math.min(1, (t - p.born) * 3), len = (W * .085) * (.55 + ((p.slot * 37) % 10) / 22) * grow;
+        ctx.globalAlpha = fade * .9; ctx.fillStyle = p.st === 'conf' ? OCH : INK; ctx.fillRect(p.x + r + 7, p.y - 1, len, 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  var last = 0, running = false;
+  function frame(now){ if (!running) return; var dt = Math.min(.05, (now - last) / 1000 || 0); last = now; step(dt); draw(); requestAnimationFrame(frame); }
+  size();
+  for (var s = 0; s < 260; s++) step(1/30);
+  draw();
+  if (!reduce && 'IntersectionObserver' in window){
+    new IntersectionObserver(function(e){ var on = e[0].isIntersecting; if (on && !running){ running = true; last = performance.now(); requestAnimationFrame(frame); } else if (!on) running = false; }, { threshold: .05 }).observe(cv);
+  }
+  window.addEventListener('resize', function(){ var ow = W, oh = H; size(); parts.forEach(function(p){ p.x *= W / ow; p.y *= H / oh; }); draw(); });
+
+  /* ---------- Fig. 2: one profile, several trials ---------- */
+  var M = [
+    { id: 'ls',  nm: 'Liver stiffness', d: [6.2, 7.1, 7.8, null, 9.1], last: '9.1 kPa' },
+    { id: 'alt', nm: 'ALT',             d: [48, 61, 58, 70, 74],       last: '74 U/L' },
+    { id: 'a1c', nm: 'HbA<sub>1c</sub>', d: [7.4, 7.1, 6.9, 6.8, 6.8],  last: '6.8 %' },
+    { id: 'wt',  nm: 'Weight',          d: [104, 103, 101, 99, 98],    last: '98 kg' },
+    { id: 'alc', nm: 'Alcohol history', d: [null, null, null, null, null], last: 'not on record' }
+  ];
+  var T = [
+    { nm: 'Trial A, liver disease',      tier: 'Likely',   note: '1 gap to confirm', f: .82, c: true,  use: ['ls','alt','alc'] },
+    { nm: 'Trial B, weight management',  tier: 'Possible', note: 'ready for review', f: .56, c: false, use: ['wt','a1c'] },
+    { nm: 'Trial C, type 2 diabetes',    tier: 'Unlikely', note: 'on current record', f: .2, c: false, use: ['a1c','alt'] }
+  ];
+  var mEl = document.getElementById('measures'), tEl = document.getElementById('trials'), fig2 = mEl.parentNode, curT = -1, auto = null;
+  M.forEach(function(m){
+    var v = m.d.filter(function(x){ return x != null; }), lo = Math.min.apply(0, v), hi = Math.max.apply(0, v), W2 = 300, H2 = 38, svg = '';
+    function X(i){ return 6 + i * (W2 - 12) / 4; } function Y(x){ return hi === lo ? H2 / 2 : H2 - 6 - (x - lo) / (hi - lo) * (H2 - 12); }
+    if (!v.length){ svg = '<path class="gap" d="M6 19 H' + (W2 - 6) + '"/>'; }
+    else {
+      var segs = [], seg = [], prev = null;
+      m.d.forEach(function(x, i){
+        if (x == null){ if (seg.length) segs.push(seg), seg = []; return; }
+        if (!seg.length && prev != null && i - prev.i > 1) svg += '<path class="gap" d="M' + X(prev.i) + ' ' + Y(prev.x) + ' L' + X(i) + ' ' + Y(x) + '"/>';
+        seg.push([X(i), Y(x)]); prev = { i: i, x: x };
+      });
+      if (seg.length) segs.push(seg);
+      segs.forEach(function(sg){ if (sg.length > 1) svg += '<path class="draw" pathLength="1" d="M' + sg.map(function(p){ return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L') + '"/>'; });
+      m.d.forEach(function(x, i){ if (x != null) svg += '<circle cx="' + X(i) + '" cy="' + Y(x) + '" r="' + (i === 4 ? 3.4 : 2.2) + '"/>'; else svg += '<circle class="open" cx="' + X(i) + '" cy="' + (H2 / 2) + '" r="2.6"/>'; });
+    }
+    var row = document.createElement('div'); row.className = 'm'; row.dataset.id = m.id;
+    row.innerHTML = '<span class="nm">' + m.nm + '</span><svg viewBox="0 0 ' + W2 + ' ' + H2 + '" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg><span class="last">' + m.last + '</span>';
+    mEl.appendChild(row);
+  });
+  T.forEach(function(tr, i){
+    var b = document.createElement('button'); b.type = 'button'; b.className = 't' + (tr.c ? ' c' : ''); b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<b>' + tr.nm + '</b><span class="tier"><span>' + tr.tier + '</span><span>' + tr.note + '</span></span><div class="bar" style="--f:' + tr.f + '"><i></i></div>';
+    b.addEventListener('click', function(){ stop(); pickT(i); }); tEl.appendChild(b);
+  });
+  function pickT(i){ curT = i; [].forEach.call(tEl.children, function(b, j){ b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
+    [].forEach.call(mEl.children, function(r){ r.classList.toggle('dim', T[i].use.indexOf(r.dataset.id) < 0); }); }
+  function stop(){ if (auto){ clearInterval(auto); auto = null; } }
+  pickT(0);
+  if (reduce || !('IntersectionObserver' in window)) fig2.classList.add('on');
+  else {
+    new IntersectionObserver(function(e){
+      if (e[0].isIntersecting){ fig2.classList.add('on'); if (!auto && !fig2.dataset.done){ fig2.dataset.done = 1; var n = 0; auto = setInterval(function(){ pickT(++n % T.length); }, 3600); } }
+      else stop();
+    }, { threshold: .35 }).observe(fig2);
+    tEl.addEventListener('pointerenter', stop);
+  }
+
+  /* ---------- Fig. 3: record grid ---------- */
+  var g = document.getElementById('grid'), out = '';
+  for (var x = 0; x < 9; x++) for (var y = 0; y < 8; y++) out += '<circle cx="' + (36 + x * 18) + '" cy="' + (76 + y * 24) + '" r="2.6"/>';
+  g.innerHTML = out;
+})();
+</script>
 </body>
 </html>

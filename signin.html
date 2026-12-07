@@ -1,38 +1,103 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#ECE8E1">
+<meta name="description" content="Kylo Health finds the patients who qualify for a clinical trial inside a practice's own records, and stays with each one until they enroll.">
+<meta name="theme-color" content="#F3F5F1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/kylo.css">
 <title>Sign in · Kylo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@200;300;400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
 <style>
-.roles{display:flex;flex-direction:column;gap:12px;list-style:none;padding:0;margin:0}
-.roles a{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 22px;border:1.5px solid var(--rule);border-radius:var(--radius-lg);background:var(--surface-raised);text-decoration:none}
-.roles a:hover{border-color:var(--ink)}
-.roles b{display:block;font:700 22px/1.2 var(--font-display)}
-.roles .d{display:block;color:var(--ink-muted);font-size:16px;line-height:1.5;margin-top:4px}
-.roles em{font-style:normal;font-weight:700;white-space:nowrap}
+:root{--paper:#F3F5F1;--paper-2:#E8EBE5;--ink:#2A2826;--stone:#626963;--line:#CDD2CA;--ochre:#B5733A;--deep:#161A18;--deep-text:#C9CFC8}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased}
+body{font-family:'Mukta',sans-serif;background:var(--paper);color:var(--ink);font-size:18px;line-height:1.5;min-height:100vh}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ochre);outline-offset:3px}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);min-height:100vh}
+
+/* left: the mark */
+.side{background:var(--deep);color:var(--deep-text);padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.home{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:26px;letter-spacing:-.04em;line-height:1;text-decoration:none;color:#F3F5F1;align-self:flex-start}
+.home svg{width:26px;height:26px;overflow:visible}
+.big{width:min(62%,300px);align-self:center;overflow:visible;margin:40px 0}
+.big path{fill:none;stroke:#F3F5F1;stroke-width:9;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.5s cubic-bezier(.5,.1,.2,1) .15s forwards}
+.big path.in{animation-delay:.55s}
+.big rect{fill:var(--ochre);transform-origin:50px 50px;transform:scale(0);animation:set .5s cubic-bezier(.2,1.3,.4,1) 1.55s forwards}
+.big .pulse{fill:none;stroke:var(--ochre);stroke-width:1.2;transform-origin:50px 50px;opacity:0;animation:pulse 3.6s ease-out 2.2s infinite}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes set{to{transform:scale(1)}}
+@keyframes pulse{0%{transform:scale(1);opacity:.7}70%,100%{transform:scale(2.6);opacity:0}}
+.side p{font-weight:300;font-size:clamp(22px,2.3vw,30px);line-height:1.2;letter-spacing:-.015em;color:#F3F5F1;max-width:17ch}
+
+/* right: the form */
+.main{padding:clamp(28px,6vw,88px);display:flex;flex-direction:column;justify-content:center}
+.box{max-width:520px;width:100%}
+h1{font-weight:300;font-size:clamp(40px,5vw,64px);line-height:1;letter-spacing:-.028em}
+.sub{color:var(--stone);margin:10px 0 30px;font-size:19px}
+.roles{list-style:none;border-top:1px solid var(--ink)}
+.roles a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:20px 4px 20px 0;border-bottom:1px solid var(--line);text-decoration:none;position:relative;transition:padding .25s cubic-bezier(.2,.8,.2,1)}
+.roles a::before{content:"";position:absolute;left:0;top:-1px;bottom:-1px;width:3px;background:var(--ochre);transform:scaleY(0);transition:transform .25s}
+.roles a:hover,.roles a:focus-visible{padding-left:18px}
+.roles a:hover::before,.roles a:focus-visible::before{transform:scaleY(1)}
+.roles b{font-weight:500;font-size:22px;letter-spacing:-.01em}
+.roles .d{grid-column:1;color:var(--stone);font-size:16.5px;line-height:1.4}
+.roles .go{grid-row:1 / span 2;grid-column:2;font-size:16px;font-weight:500;white-space:nowrap}
+.fine{margin-top:26px;font-family:'STIX Two Text',serif;font-style:italic;font-size:16px;color:var(--stone);max-width:44ch}
+.fine a{font-style:normal;font-family:'Mukta',sans-serif;color:var(--ink)}
+.foot{margin-top:48px;display:flex;gap:22px;font-size:15px;color:var(--stone)}
+.foot a{text-decoration:none}.foot a:hover{color:var(--ink)}
+.rise{opacity:0;transform:translateY(10px);animation:rise .7s cubic-bezier(.2,.8,.2,1) forwards}
+.rise.d1{animation-delay:.12s}.rise.d2{animation-delay:.24s}
+@keyframes rise{to{opacity:1;transform:none}}
+@media(max-width:820px){
+  .split{grid-template-columns:1fr}
+  .side{flex-direction:row;align-items:center;gap:20px;padding:18px 20px}
+  .big{width:44px;margin:0;order:3;margin-left:auto}
+  .side p{display:none}
+  .main{justify-content:flex-start;padding-top:40px}
+}
+@media(prefers-reduced-motion:reduce){
+  .big path{animation:none;stroke-dashoffset:0}.big rect{animation:none;transform:none}.big .pulse{animation:none}
+  .rise{animation:none;opacity:1;transform:none}.roles a{transition:none}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header class="top"><a class="logo" href="/" aria-label="Kylo Health home"><svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true" style="overflow:visible"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="#2A2826" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="#2A2826" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg><span class="wm">kylo</span></a></header>
-<main class="doc">
-<h1 class="h1">Sign in</h1>
-<p class="muted" style="margin-bottom:32px">Choose how you work with trials.</p>
-<ul class="roles">
-<li><a href="https://app.kylohealth.ai/?role=physician"><span><b>Physicians and investigators</b><span class="d">Review candidates and approve the ones worth a screening visit.</span></span><em>Continue</em></a></li>
-<li><a href="https://app.kylohealth.ai/?role=coordinator"><span><b>Research coordinators</b><span class="d">Work the list: confirm values, resolve what is missing, reach out.</span></span><em>Continue</em></a></li>
-<li><a href="https://app.kylohealth.ai/?role=cro"><span><b>CROs and sponsors</b><span class="d">See how candidates are found and checked at a site.</span></span><em>Continue</em></a></li>
-</ul>
-<p class="muted" style="font-size:15px;margin-top:28px">Access is by invitation. You'll get a one-time code by email. Need access? <a href="mailto:nilesh@kylohealth.ai">Email us</a>.</p>
-</main>
-<div class="foot-wrap"><footer class="foot"><span>Kylo Health</span><nav><a href="mailto:nilesh@kylohealth.ai">Contact</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></footer></div>
+<div class="split">
+  <aside class="side">
+    <a class="home" href="/" aria-label="Kylo Health, home">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg>
+      <span>kylo</span>
+    </a>
+    <svg class="big" viewBox="0 0 100 100" role="img" aria-label="Kylo">
+      <path pathLength="1" d="M39 91 H9 V9 H91 V91 H61"/>
+      <path class="in" pathLength="1" d="M43 71 H29 V29 H71 V71 H57"/>
+      <rect class="pulse" x="41" y="41" width="18" height="18" rx="3"/>
+      <rect x="41" y="41" width="18" height="18" rx="3"/>
+    </svg>
+    <p>Clinical trial infrastructure for the next generation of medicine.</p>
+  </aside>
+
+  <main class="main">
+    <div class="box">
+      <h1 class="rise">Sign in</h1>
+      <p class="sub rise d1">Choose how you work with trials.</p>
+      <ul class="roles rise d2">
+        <li><a href="https://app.kylohealth.ai/?role=physician"><b>Physicians and investigators</b><span class="d">Review candidates and approve the ones worth a screening visit.</span><span class="go">Continue</span></a></li>
+        <li><a href="https://app.kylohealth.ai/?role=coordinator"><b>Research coordinators</b><span class="d">Work the list: confirm, resolve what is missing, reach out.</span><span class="go">Continue</span></a></li>
+        <li><a href="https://app.kylohealth.ai/?role=cro"><b>CROs and sponsors</b><span class="d">See how candidates are found and checked at a site.</span><span class="go">Continue</span></a></li>
+      </ul>
+      <p class="fine">Access is by invitation. You'll get a one-time code by email. Need access? <a href="mailto:nilesh@kylohealth.ai">Email us</a>.</p>
+      <nav class="foot" aria-label="Footer"><span>Kylo Health</span><a href="mailto:nilesh@kylohealth.ai">Contact</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav>
+    </div>
+  </main>
 </div>
 </body>
 </html>
