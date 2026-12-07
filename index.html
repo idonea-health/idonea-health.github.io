@@ -38,6 +38,10 @@ a{color:inherit}
 .nav-links a:hover{color:var(--ink)}
 .btn{display:inline-flex;align-items:center;height:40px;padding:0 18px;font:500 16px 'Mukta',sans-serif;text-decoration:none;border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:2px;transition:background .15s,color .15s}
 .btn:hover{background:transparent;color:var(--ink)}
+.btn:active{transform:scale(.97);transition:transform .1s ease-out}
+::selection{background:var(--ochre);color:#fff}
+html{scrollbar-color:var(--line) var(--paper);caret-color:var(--ochre)}
+a{text-underline-offset:.18em}
 .btn.quiet{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn.quiet:hover{border-color:var(--ink)}
 @media(max-width:860px){.nav-links{display:none}}
@@ -101,10 +105,11 @@ h2{font-weight:300;font-size:clamp(30px,4vw,52px);line-height:1.06;letter-spacin
 .fig2.on .m path.draw{stroke-dashoffset:0;transition:stroke-dashoffset 1.4s cubic-bezier(.3,.7,.2,1)}
 .m circle{fill:var(--ink)} .m circle.open{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
 .trials{display:flex;flex-direction:column}
-.t{flex:1;display:block;width:100%;padding:16px 0 16px 28px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative}
+.t{flex:1;display:block;width:100%;padding:16px 20px 16px 28px;transition:background .2s;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative}
 .t:last-child{border-bottom:0}
-.t::before{content:"";position:absolute;left:0;top:-1px;bottom:-1px;width:3px;background:var(--ink);transform:scaleY(0);transition:transform .3s}
-.t[aria-pressed="true"]::before{transform:scaleY(1)}
+.t:hover{background:color-mix(in srgb,var(--paper-2) 55%,transparent)}
+.t[aria-pressed="true"]{background:var(--paper-2)}
+.t:active{background:var(--line);transition:none}
 .t b{display:block;font-weight:500;font-size:19px}
 .t .tier{display:flex;justify-content:space-between;font-size:15px;color:var(--stone);margin-top:2px}
 .bar{height:3px;background:var(--line);margin-top:10px;position:relative}
@@ -170,7 +175,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
   <nav class="nav-links" aria-label="Primary">
     <a href="#how">How it works</a><a href="#sites">For sites</a><a href="#sponsors">For sponsors</a><a href="#security">Security</a><a href="/signin.html">Sign in</a>
   </nav>
-  <a class="btn" href="https://calendly.com/nilesh-kylohealth/30min">Book a demo</a>
+  <a class="btn" href="/demo.html">Book a demo</a>
 </div></header>
 
 <main id="top">
@@ -179,7 +184,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
     <h1 class="rise">Clinical trial infrastructure for the next generation of medicine.</h1>
     <div class="hero-side rise d1">
       <p>Kylo works inside a medical practice's own records to find the patients who qualify for a clinical trial, then stays with each one until they enroll.</p>
-      <div class="hero-cta"><a class="btn" href="https://calendly.com/nilesh-kylohealth/30min">Book a demo</a><a class="btn quiet" href="/signin.html">Sign in</a></div>
+      <div class="hero-cta"><a class="btn" href="/demo.html">Book a demo</a><a class="btn quiet" href="/signin.html">Sign in</a></div>
     </div>
   </div>
 
@@ -273,7 +278,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--ink)}
 <section class="wrap close">
   <div class="close-in">
     <p>If you run trials, sponsor them, or want to help build this, we would like to hear from you.</p>
-    <div class="hero-cta"><a class="btn" href="https://calendly.com/nilesh-kylohealth/30min">Book a demo</a><a class="btn quiet" href="mailto:nilesh@kylohealth.ai">nilesh@kylohealth.ai</a></div>
+    <div class="hero-cta"><a class="btn" href="/demo.html">Book a demo</a><a class="btn quiet" href="mailto:nilesh@kylohealth.ai">nilesh@kylohealth.ai</a></div>
   </div>
 </section>
 </main>

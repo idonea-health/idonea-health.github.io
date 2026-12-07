@@ -5,6 +5,7 @@ Kylo's public website, live at **https://kylohealth.ai** (the company is Kylo He
 | Path | What it is |
 | - | - |
 | `index.html` | The public landing page (self-contained: its styles and scripts are in the file). Every figure on it uses made-up data. |
+| `demo.html` | Book a demo: what the call covers, with the Calendly calendar embedded. |
 | `signin.html` | Sign in by role (physicians, coordinators, CROs); each link goes to https://app.kylohealth.ai behind Cloudflare Access. |
 | `demo/index.html` | Redirect to the sign-in page. The demo is served by the Cloudflare Worker `kylo-app` (static upload of the kylo-mvp build, plus a small script that turns `?role=` into the demo's role), behind Access policy "Kylo app invitees". |
 | `jwks.json` | Kylo's public signing key, registered with ModMed for Bulk FHIR. Never edit by hand. |

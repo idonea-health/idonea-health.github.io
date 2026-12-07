@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<meta name="description" content="Kylo Health finds the patients who qualify for a clinical trial inside a practice's own records, and stays with each one until they enroll.">
+<meta name="description" content="Sign in to Kylo Health.">
 <meta name="theme-color" content="#F3F5F1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
@@ -42,10 +42,14 @@ a{color:inherit}
 h1{font-weight:300;font-size:clamp(40px,5vw,64px);line-height:1;letter-spacing:-.028em}
 .sub{color:var(--stone);margin:10px 0 30px;font-size:19px}
 .roles{list-style:none;border-top:1px solid var(--ink)}
-.roles a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:20px 4px 20px 0;border-bottom:1px solid var(--line);text-decoration:none;position:relative;transition:padding .25s cubic-bezier(.2,.8,.2,1)}
-.roles a::before{content:"";position:absolute;left:0;top:-1px;bottom:-1px;width:3px;background:var(--ochre);transform:scaleY(0);transition:transform .25s}
-.roles a:hover,.roles a:focus-visible{padding-left:18px}
-.roles a:hover::before,.roles a:focus-visible::before{transform:scaleY(1)}
+.roles li:first-child a{margin-top:0}
+.roles a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:20px 16px;margin:0 -16px;border-bottom:1px solid var(--line);text-decoration:none;transition:background .2s}
+.roles a:hover,.roles a:focus-visible{background:var(--paper-2)}
+.roles a:active{background:var(--line);transition:none}
+.roles .go{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.roles a:hover .go{transform:translateX(4px)}
+::selection{background:var(--ochre);color:#fff}
+a{text-underline-offset:.18em}
 .roles b{font-weight:500;font-size:22px;letter-spacing:-.01em}
 .roles .d{grid-column:1;color:var(--stone);font-size:16.5px;line-height:1.4}
 .roles .go{grid-row:1 / span 2;grid-column:2;font-size:16px;font-weight:500;white-space:nowrap}
@@ -65,7 +69,7 @@ h1{font-weight:300;font-size:clamp(40px,5vw,64px);line-height:1;letter-spacing:-
 }
 @media(prefers-reduced-motion:reduce){
   .big path{animation:none;stroke-dashoffset:0}.big rect{animation:none;transform:none}.big .pulse{animation:none}
-  .rise{animation:none;opacity:1;transform:none}.roles a{transition:none}
+  .rise{animation:none;opacity:1;transform:none}.roles a,.roles .go{transition:none}
 }
 </style>
 </head>
@@ -94,7 +98,7 @@ h1{font-weight:300;font-size:clamp(40px,5vw,64px);line-height:1;letter-spacing:-
         <li><a href="https://app.kylohealth.ai/?role=coordinator"><b>Research coordinators</b><span class="d">Work the list: confirm, resolve what is missing, reach out.</span><span class="go">Continue</span></a></li>
         <li><a href="https://app.kylohealth.ai/?role=cro"><b>CROs and sponsors</b><span class="d">See how candidates are found and checked at a site.</span><span class="go">Continue</span></a></li>
       </ul>
-      <p class="fine">Access is by invitation. You'll get a one-time code by email. Need access? <a href="mailto:nilesh@kylohealth.ai">Email us</a>.</p>
+      <p class="fine">Access is by invitation. You'll get a one-time code by email. Not invited yet? <a href="/demo.html">Book a demo</a>.</p>
       <nav class="foot" aria-label="Footer"><span>Kylo Health</span><a href="mailto:nilesh@kylohealth.ai">Contact</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav>
     </div>
   </main>
