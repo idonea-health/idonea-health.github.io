@@ -120,23 +120,23 @@
     color: var(--ink);
   }
 
-  /* ── Two-pane frame ──────────────────────────────────────────────── */
-  .instrument-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
-    border: 1px solid var(--hairline);
-    background: var(--paper);
-    /* Tall enough for the tallest normal state (Other chosen), so the frame keeps its size from state to state. Error lines fill the free space; only Other with both of its errors showing grows it. */
-    min-height: 720px;
+  /* ── Sign-in surface, centred on the page ───────────────────────── */
+  .signin-frame {
+    display: flex;
+    justify-content: center;
   }
 
-  /* Left: the form, one state at a time, on the white surface */
+  /* The form, one state at a time, on the white surface */
   .form-panel {
+    width: 100%;
+    max-width: 461px;
     background: var(--surface);
-    border-right: 1px solid var(--hairline);
+    border: 1px solid var(--hairline);
     padding: 36px 36px 32px;
     display: flex;
     flex-direction: column;
+    /* Tall enough for the tallest normal state (Other chosen), so the surface keeps its size from state to state. Error lines fill the free space; only Other with both of its errors showing grows it. */
+    min-height: 720px;
   }
 
   .form-state {
@@ -151,7 +151,7 @@
     transform: translateY(6px);
   }
 
-  /* The hand-off has little to show: centre it in the pane, in line with the statement beside it */
+  /* The hand-off has little to show: centre it in the surface */
   #state-done {
     justify-content: center;
   }
@@ -453,6 +453,11 @@
     align-self: flex-start;
   }
 
+  /* Header link: right-aligned on the logo's line */
+  .back-link {
+    align-self: center;
+  }
+
   .quiet-link:hover,
   .quiet-action:hover:not(:disabled) {
     color: var(--ink);
@@ -490,24 +495,6 @@
     to { transform: translateX(300%); }
   }
 
-  /* Right: a quiet pane holding one statement */
-  .statement-pane {
-    padding: 36px 36px 32px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-
-  .brand-line {
-    font-family: var(--font-display);
-    font-size: 28px;
-    font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: -0.015em;
-    color: var(--ink);
-    max-width: 420px;
-  }
-
   /* ── Footer ──────────────────────────────────────────────────────── */
   .site-footer {
     padding-top: 16px;
@@ -535,27 +522,12 @@
 
   /* ── Responsive ──────────────────────────────────────────────────── */
   @media (max-width: 860px) {
-    /* Stacked: the frame stays put under the header while its height changes with the state; the footer sits at the bottom */
+    /* The surface stays put under the header; the footer sits at the bottom */
     .page-shell {
       justify-content: flex-start;
     }
     .site-footer {
       margin-top: auto;
-    }
-    .instrument-grid {
-      grid-template-columns: 1fr;
-      min-height: 0;
-    }
-    .form-panel {
-      border-right: none;
-    }
-    /* The panes stack: the statement becomes a short strip above the form */
-    .statement-pane {
-      order: -1;
-      border-bottom: 1px solid var(--hairline);
-    }
-    .brand-line {
-      font-size: 24px;
     }
   }
 
@@ -563,16 +535,13 @@
     .page-shell {
       padding: 20px 16px 24px;
     }
-    .form-panel,
-    .statement-pane {
+    .form-panel {
       padding: 24px 20px;
+      max-width: none;
+      min-height: 0; /* full width, height follows the state */
     }
     .form-heading {
       font-size: 26px;
-    }
-    .brand-line {
-      font-size: 20px;
-      line-height: 1.3;
     }
     .brand-bar {
       padding-bottom: 4px;

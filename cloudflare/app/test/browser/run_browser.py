@@ -34,7 +34,12 @@ def type_code(page, s):
 def shot(pg, name):  # only after transitions and animations have finished, from the top of the page
     pg.evaluate("Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))"); pg.evaluate("window.scrollTo(0, 0)")
     pg.wait_for_timeout(120); pg.screenshot(path=S + name, full_page=True)
-def frame(pg): return pg.evaluate("(()=>{const r=e=>{const b=document.querySelector(e).getBoundingClientRect();return [b.left,b.top+scrollY,b.width,b.height].map(Math.round)};return {frame:r('.instrument-grid'),statement:r('.statement-pane')}})()")
+def frame(pg): return pg.evaluate("(()=>{const r=e=>{const b=document.querySelector(e).getBoundingClientRect();return [b.left,b.top+scrollY,b.width,b.height].map(Math.round)};return {frame:r('.form-panel')}})()")
+def back_link(pg): return pg.evaluate("(()=>{const l=[...document.querySelectorAll('.brand-bar a')];const b=document.querySelector('.back-link');return {n:document.querySelectorAll('a.back-link').length,href:b&&b.getAttribute('href'),text:b&&b.textContent.trim(),target:b&&b.getAttribute('target'),inHeader:!!(b&&b.closest('.brand-bar')),brandHref:document.querySelector('.brand').getAttribute('href'),brandTarget:document.querySelector('.brand').getAttribute('target'),visible:!!(b&&b.offsetParent&&b.getBoundingClientRect().height>0)}})()")
+def check_back(pg, tag, state):
+    b = back_link(pg)
+    check(f"[{tag}] Back to home link in the {state} state", b == {"n": 1, "href": "https://kylohealth.ai/", "text": "Back to home", "target": None, "inHeader": True, "brandHref": "https://kylohealth.ai/", "brandTarget": None, "visible": True}, str(b))
+def gone(pg): return pg.evaluate("!document.querySelector('.statement-pane, .brand-line, aside') && !document.body.innerText.includes('Clinical trial infrastructure')")
 def no_hscroll(page): return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 with sync_playwright() as p:
@@ -78,21 +83,29 @@ with sync_playwright() as p:
         check(f"[{tag}] role preset from ?role=", pg.locator("input[value=pi]").is_checked())
         check(f"[{tag}] preset role has no Other field showing", not pg.locator("#otherRoleWrap").is_visible())
         f_plain = frame(pg)
+        check(f"[{tag}] statement pane is gone", gone(pg))
+        check_back(pg, tag, "sign-in")
+        g = pg.evaluate("(()=>{const f=document.querySelector('.form-panel').getBoundingClientRect(),h=document.querySelector('.brand-bar').getBoundingClientRect(),l=document.querySelector('.back-link').getBoundingClientRect(),b=document.querySelector('.brand').getBoundingClientRect(),w=document.querySelector('.brand-wordmark').getBoundingClientRect();return {fl:f.left,fr:innerWidth-f.right,hl:h.left,hr:innerWidth-h.right,lr:h.right-l.right,lh:l.height,lc:l.top+l.height/2,bc:b.top+b.height/2,wc:w.top+w.height/2,top:f.top-h.bottom}})()")
+        if tag == "desktop": check("desktop: surface centred in the page", abs(g['fl'] - g['fr']) <= 1 and g['fl'] > g['hl'], str(g))
+        else: check("mobile: surface full width, directly under the header", abs(g['fl'] - g['hl']) <= 1 and abs(g['fr'] - g['hr']) <= 1 and g['top'] < 30, str(g))
+        check(f"[{tag}] Back to home right-aligned in the header, centred on the logo line", abs(g['lr']) <= 1 and abs(g['lc'] - g['bc']) <= 2, str(g))
+        if tag == "mobile": check("mobile: Back to home tap target is 44px tall", g['lh'] >= 44, str(g['lh']))
         shot(pg, f"1-signin-{tag}.png"); check(f"[{tag}] sign-in no sideways scroll", no_hscroll(pg))
         pg.locator("label.role-bullet:has(input[value=other])").click(); pg.wait_for_timeout(150)
-        shot(pg, f"1a-other-{tag}.png")
+        shot(pg, f"1a-other-{tag}.png"); check_back(pg, tag, "Other chosen")
+        if tag == "desktop": check("surface keeps its size with Other chosen", frame(pg) == f_plain, f"{f_plain} {frame(pg)}")
         pg.click("#signInBtn"); pg.wait_for_timeout(150)
         check(f"[{tag}] Other without text asks for the role", pg.inner_text("#otherError") == "Tell us your role." and pg.evaluate("document.activeElement.id") == "otherRoleInput", pg.inner_text("#otherError"))
         pg.fill("#workEmail", "x"); pg.click("#signInBtn"); pg.wait_for_timeout(200)
-        shot(pg, f"1b-validation-{tag}.png")
+        shot(pg, f"1b-validation-{tag}.png"); check_back(pg, tag, "validation errors")
         pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.wait_for_timeout(100)
         check(f"[{tag}] choosing another role hides Other and its error", not pg.locator("#otherRoleWrap").is_visible() and pg.inner_text("#otherError") == "")
         addr = email(); pg.fill("#workEmail", addr); pg.click("#signInBtn")
         pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(300)
         shot(pg, f"2-code-{tag}.png"); check(f"[{tag}] code state no sideways scroll", no_hscroll(pg))
         f_code = frame(pg)
-        check(f"[{tag}] statement pane identical in the code state", f_code["statement"] == f_plain["statement"] or tag == "mobile", f"{f_plain} {f_code}")
-        if tag == "desktop": check("frame keeps its size from sign-in to code state", f_code["frame"] == f_plain["frame"], f"{f_plain['frame']} {f_code['frame']}")
+        check_back(pg, tag, "code")
+        if tag == "desktop": check("surface keeps its size from sign-in to code state", f_code["frame"] == f_plain["frame"], f"{f_plain['frame']} {f_code['frame']}")
         txt = pg.inner_text("#state-code")
         check(f"[{tag}] code copy", f"If {addr} is on the invite list, we sent it a 6-digit code. It expires in 10 minutes." in txt and "No code after a minute? Access is by invitation." in txt and "Book a demo" in txt)
         check(f"[{tag}] countdown shown", re.search(r"Send a new code in 0:\d\d", pg.inner_text("#resendCodeBtn")) is not None, pg.inner_text("#resendCodeBtn"))
@@ -106,7 +119,7 @@ with sync_playwright() as p:
         for _ in range(4):
             pg.locator("#otp-1").focus(); type_code(pg, wrong); pg.wait_for_timeout(500)
         check(f"[{tag}] locked after 5", "Too many tries" in pg.inner_text("#otpError") and pg.locator("#otp-1").is_disabled(), pg.inner_text("#otpError"))
-        shot(pg, f"2c-locked-{tag}.png")
+        shot(pg, f"2c-locked-{tag}.png"); check_back(pg, tag, "locked")
         # locked: the right code is refused too, so a new code is needed (server check)
         r = pg.evaluate("""async (a)=>{const r=await fetch('/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:a,code:'%s'})});return [r.status,(await r.json()).error]}""" % real, addr)
         check(f"[{tag}] right code still refused after lockout", r == [423, "locked"], str(r))
@@ -128,7 +141,7 @@ with sync_playwright() as p:
         pg.click("#differentEmailBtn"); pg.route("**/auth/start", lambda r: r.abort())
         pg.fill("#workEmail", email()); pg.click("#signInBtn"); pg.wait_for_timeout(500)
         check(f"[{tag}] network failure message", "Something went wrong. Try again." in pg.inner_text("#emailError"), pg.inner_text("#emailError"))
-        shot(pg, f"3c-network-error-{tag}.png")
+        shot(pg, f"3c-network-error-{tag}.png"); check_back(pg, tag, "network error")
         pg.unroute("**/auth/start")
         # unavailable (config failure): 503 on start, shown inline on the form
         pg.route("**/auth/start", lambda r: r.fulfill(status=503, content_type="application/json", body='{"error":"unavailable"}'))
@@ -147,9 +160,9 @@ with sync_playwright() as p:
         pg.fill("#workEmail", ""); pg.fill("#workEmail", email()); pg.click("#signInBtn"); pg.wait_for_selector("#state-code:not([hidden])")
         pg.route("**/auth/verify", lambda r: r.fulfill(status=200, content_type="application/json", body='{"ok":true,"next":"#held"}'))
         pg.locator("#otp-1").focus(); type_code(pg, "123456"); pg.wait_for_selector("#state-done:not([hidden])"); pg.wait_for_timeout(400)
-        f_done = frame(pg); shot(pg, f"4a-youre-in-{tag}.png")
+        f_done = frame(pg); shot(pg, f"4a-youre-in-{tag}.png"); check_back(pg, tag, "You're in")
         check(f"[{tag}] hand-off text", " ".join(pg.inner_text("#state-done").split()) == "You're in Opening your workspace…", pg.inner_text("#state-done"))
-        if tag == "desktop": check("frame keeps its size on the hand-off state", f_done["frame"] == f_plain["frame"], f"{f_plain['frame']} {f_done['frame']}")
+        if tag == "desktop": check("surface keeps its size on the hand-off state", f_done["frame"] == f_plain["frame"], f"{f_plain['frame']} {f_done['frame']}")
         pg.unroute("**/auth/verify"); pg.goto(B + "/sign-in?role=physician"); pg.wait_for_timeout(200)
         # happy path (mouse)
         pg.fill("#workEmail", ""); addr2 = email(); pg.fill("#workEmail", addr2); pg.click("#signInBtn")
@@ -204,7 +217,7 @@ with sync_playwright() as p:
     # --- keyboard only
     ctx, pg = newpage(1440, 900)
     pg.goto(B + "/sign-in"); addr = email()
-    pg.keyboard.press("Tab"); pg.keyboard.press("Tab")  # brand link, demo link
+    pg.keyboard.press("Tab"); pg.keyboard.press("Tab")  # brand link, Back to home link
     for _ in range(3):
         if pg.evaluate("document.activeElement.name") == "role": break
         pg.keyboard.press("Tab")
