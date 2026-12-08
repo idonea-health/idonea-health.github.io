@@ -1,5 +1,5 @@
 // Response helpers, security headers, request checks and logging shared by the routes.
-import { shortHash } from "./crypto.js";
+import { logId } from "./crypto.js";
 
 export const SIGN_IN_CSP = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self'",
@@ -27,6 +27,11 @@ export const json = (data, status = 200, headers = {}) =>
 
 export const redirect = (location, status = 302, headers = {}) =>
   secure(new Response(null, { status, headers: { location, ...headers } }));
+
+export const busy = (seconds) =>
+  json({ error: "busy", retry_after: seconds }, 429, { "retry-after": String(seconds) });
+
+export const unavailable = () => json({ error: "unavailable" }, 503);
 
 export const rateLimited = (seconds) =>
   json({ error: "rate_limited", retry_after: seconds }, 429, { "retry-after": String(seconds) });
@@ -79,7 +84,7 @@ export async function readJson(request) {
   }
 }
 
-// One JSON line per auth event: the event, the outcome and a short hash of the email. Never the email or the code.
-export async function logEvent(event, outcome, email) {
-  console.log(JSON.stringify({ event, outcome, who: email ? await shortHash(email) : null }));
+// One JSON line per auth event: the event, the outcome and a short keyed id of the email. Never the email or the code.
+export async function logEvent(event, outcome, email, secret) {
+  console.log(JSON.stringify({ event, outcome, who: email && secret ? await logId(secret, email) : null }));
 }

@@ -16,12 +16,16 @@ Cloudflare-branded email page) with Kylo's own sign-in:
 Everything in the demo is made-up data. No real people's emails belong in this repo: the invite list lives in
 Cloudflare (KV), not in git.
 
+Sign-out is a POST (`/auth/sign-out`, same-origin only). A GET answers 405 and nothing on the sign-in page links to it. When
+the demo later wants a "Sign out" button, it needs only a small form: `<form method="post" action="/auth/sign-out"><button>Sign out</button></form>`
+(a form post carries the Origin header the Worker checks).
+
 | Path | What it is |
 | - | - |
 | `wrangler.jsonc` | The Worker's settings: static files, the per-email Durable Object `OTP`, the KV invite list `INVITES`, the per-IP limiter, the Email Sending binding `EMAIL`, `MAIL_FROM`, `SESSION_HOURS`. No secrets. |
 | `src/worker.js` | The gate: no session means redirect (browsers) or 401 (everything else). |
 | `src/auth.js` | `/auth/start`, `/auth/verify`, `/auth/sign-out`. |
-| `src/otp.js` | The Durable Object: code hash, 5 tries, send limits (3 per 15 minutes, 30 seconds apart). |
+| `src/otp.js` | The Durable Object: up to 3 live code hashes, 5 tries per batch of codes, 10 failed tries per address per 24 hours, send limits (3 per 15 minutes, 30 seconds apart). One extra instance with a fixed name is the global circuit breaker (see Design notes). |
 | `src/session.js`, `src/crypto.js`, `src/http.js` | Signed cookie, HMAC helpers, security headers, request checks, log lines. |
 | `src/mail.js` | `sendCode(env, to, code)`: the only place that talks to the mail provider. |
 | `public/` | Static files: the sign-in page (`sign-in.html`, `.css`, `.js`, self-hosted fonts (Arimo 400/600/700, Mukta 400/500/600), favicons) and a **placeholder** `index.html`. |
@@ -39,7 +43,7 @@ Needs Node 20 or newer.
 cd cloudflare/app
 npm ci
 cp .dev.vars.example .dev.vars        # a throwaway local secret
-npx wrangler kv key put --binding INVITES --local "@example.org" 1   # everyone at example.org is invited locally
+npx wrangler kv key put --binding INVITES --local "me@example.org" 1   # invite one address locally (exact address, lowercase)
 npm run dev                           # http://localhost:8787
 ```
 
@@ -50,7 +54,7 @@ leave through the Email Sending binding.
 ## Test it
 
 ```
-npm test                              # 56 tests in the Workers runtime: gate, roles, codes, limits, cookie, headers, logs
+npm test                              # 74 tests in the Workers runtime: gate, roles, codes, limits, cookie, headers, logs
 ```
 
 The browser run (screens, keyboard, 390 px width, console and CSP checks) needs the dev server running with its output
@@ -84,7 +88,10 @@ one line). Add each invited person, lowercase, one command each (use `--remote` 
 ```
 npx wrangler kv key put --binding INVITES --remote "name@practice.org" 1
 ```
-A whole organisation: use the key `@practice.org`. Remove someone: `npx wrangler kv key delete --binding INVITES --remote "name@practice.org"`.
+Invite **individual addresses only**. There is no "whole organisation" key (a key like `@practice.org` invites nobody). Why:
+with a whole-domain invite, anyone on the internet could type made-up addresses at that domain, and each made-up address
+would get its own set of code guesses. With one key per person, the guesses are limited to the few people actually invited.
+Remove someone: `npx wrangler kv key delete --binding INVITES --remote "name@practice.org"`.
 **[FOUNDER]** decides who is invited. The real addresses go only into this command, never into git.
 
 **4. [FOUNDER] Set up the sending domain (Cloudflare Email Sending).** Cloudflare dashboard > Compute > Email Service >
@@ -108,7 +115,9 @@ Do this check **before** pressing Done, so the existing Google Workspace mail is
 ```
 openssl rand -base64 48 | npx wrangler secret put SESSION_SECRET
 ```
-(The test Worker in step 7 needs the same secret: after its first deploy, run this again with `--name kylo-app-test` added.) Changing this secret later
+(The test Worker in step 7 gets its own secret: after its first deploy, run this again with `--name kylo-app-test` added and a fresh `openssl` value; do not reuse the live one.)
+It must be at least 32 characters. If it is missing or shorter, the Worker refuses to work on purpose: the sign-in page says
+"Sign-in is unavailable right now", the demo stays locked, and the log shows `config_error`. Changing this secret later
 signs everyone out and voids pending codes; that is also the emergency way to sign everyone out.
 
 **6. Put the real demo build in place.** Copy the built demo (`index.html` and anything else it needs, including the small script
@@ -128,43 +137,88 @@ at the right role. Also try: a wrong code (message), five wrong codes (locked), 
 that is not invited (same screen, no email arrives, the code is refused). Open the test address in a private window
 and check `/index.html` redirects to the sign-in page. Delete the test Worker afterwards: `npx wrangler delete --name kylo-app-test`.
 
+**7b. Check the other addresses.** Access covers only `app.kylohealth.ai`. Before switching, open
+`https://kylo-app.<account>.workers.dev` (and any preview address shown under Workers & Pages > kylo-app > Deployments) in a
+private window. If the current live Worker is the plain static demo, these addresses may show the demo with no sign-in at all:
+that is how it is today, and worth knowing. Once this Worker is deployed they are gated too, because the gate runs inside
+the Worker on every address, not in Access. Check again after step 8.
+
 **8. [FOUNDER] Switch the live address over.** Pick a quiet moment. Write down (or screenshot) the Access application
 "Kylo app invitees" first: its policy and who is in it. The live `kylo-app` Worker already owns app.kylohealth.ai.
 ```
 npm run deploy
 ```
 This refuses to run if `public/` still has the placeholder. It replaces the live `kylo-app` with this version. Until
-Access is removed, visitors see Access first and then Kylo's sign-in, so do step 9 immediately.
+the Access policy is changed (step 9), visitors see Access first and then Kylo's sign-in, so do step 9 straight away.
 
-**9. [FOUNDER] Remove the Access gate.** Cloudflare dashboard > Zero Trust > Access controls > Applications > the
-application for `app.kylohealth.ai` > Delete. Then open https://app.kylohealth.ai in a private window: you must land on
-Kylo's own page (not a Cloudflare page), sign in with the invited address, and reach the demo. Also check
-https://kylohealth.ai/signin.html: each role link now opens the Kylo sign-in with the role already chosen.
+**9. [FOUNDER] Stand Access down, but keep it.** Do **not** delete the Access application. Keep it and change what it does, so going
+back is one switch.
+1. Cloudflare dashboard > Zero Trust > Access controls > Policies > Add a policy. Name it `Kylo open (Bypass)`. Action: **Bypass**.
+   Rule: Include > **Everyone**. Save. (Cloudflare's "Policy management" page lists these steps.)
+2. Open Access controls > Applications > the application for `app.kylohealth.ai` and, in its list of policies, take off the
+   invite-only policy "Kylo invitees" and add `Kylo open (Bypass)`. Save. (Cloudflare's docs describe the policy screen above but do
+   not spell out the application screen's labels; look for the application's Policies list. Do not delete the invite-only
+   policy: it stays saved for rollback.)
+3. Open https://app.kylohealth.ai in a private window: you must land on Kylo's own page (not a Cloudflare page), sign in with the
+   invited address, and reach the demo. Also check https://kylohealth.ai/signin.html: each role link now opens the Kylo
+   sign-in with the role already chosen.
+
+Cloudflare's docs say Bypass turns off Access's checks and logging for matching traffic and that Cloudflare does not recommend it
+as permanent access for internal apps. That is fine here: the Worker is the gate now, and this is a stand-down state, not the end state.
+When the new sign-in has been stable for a while, the application can be deleted (separately, on purpose).
 
 **10. After go-live.** Watch Workers & Pages > kylo-app > Logs for a day: each line is one event (`auth.start`,
 `auth.verify`, `mail.send`) with a short code for the email, never the email or the code. A run of `mail.send` lines with
-`outcome` starting `error:` means mail is not leaving (look at Email Sending in the dashboard).
+`outcome` starting `error:` means mail is not leaving (look at Email Sending in the dashboard). Two other lines to know:
+`config_error` means the signing secret is missing or too short (step 5); `verify_circuit_open` means more than 100 wrong
+codes were entered across all addresses within an hour, and sign-in answers "busy" until that hour clears (someone may be guessing).
+The short code in each line is a keyed one (it cannot be matched to an email without the secret).
 
 ### Roll back
 
-- **Back to the previous Worker version (fast, keeps the new setup):** `npx wrangler rollback` (pick the version before
-  the sign-in), or Workers & Pages > kylo-app > Deployments > the previous version > Rollback. If the previous version
-  was the static demo, visitors then reach the demo with no sign-in at all, so **put Access back right away**:
-- **Put Access back [FOUNDER]:** Zero Trust > Access controls > Applications > Add an application > Self-hosted >
-  `app.kylohealth.ai`, with the policy "Kylo app invitees" (one-time PIN, the same list of emails you wrote down in step 8).
+Do these in this order.
+
+1. **FIRST put Access back [FOUNDER].** Zero Trust > Access controls > Applications > the application for `app.kylohealth.ai`:
+   take off `Kylo open (Bypass)` and put the invite-only policy back (it was kept, step 9). Then open https://app.kylohealth.ai in
+   a private window: Cloudflare's own email page must appear. From this moment the demo is protected again, whatever the Worker does.
+2. **THEN deal with the Worker.** `npx wrangler rollback` **cannot go back to the version before the sign-in Worker**: Cloudflare
+   blocks a rollback when a Durable Object class was added or changed between the two versions, and the first deploy of this Worker adds
+   one (`OtpGate`; Cloudflare's rollback page, "Bindings and resource limits"). So the way back to the plain demo is: Access back on
+   (step 1), then, if you want the plain demo served, redeploy the old static demo from its own project over `kylo-app`.
+   `wrangler rollback` still works between two sign-in versions (for example after a bad later release), as long as no Durable Object
+   change lies between them.
+3. **If Access was deleted instead of kept** (not the plan): Add an application > Self-hosted > `app.kylohealth.ai`, with the policy
+   "Kylo invitees" (one-time PIN, the same list of emails you wrote down in step 8).
+
+Other emergencies:
 - **Sign everyone out now:** run step 5 again with a new secret.
-- **Cut one person off:** `npx wrangler kv key delete --binding INVITES --remote "name@practice.org"`. Their open session lasts
-  up to 12 hours (`SESSION_HOURS`); rotating the secret ends it at once.
+- **Cut one person off:** `npx wrangler kv key delete --binding INVITES --remote "name@practice.org"`. They cannot sign in again
+  (a code already sent stops working too). Their open session lasts up to 12 hours (`SESSION_HOURS`); rotating the secret ends it at once.
+
+## Known limits
+
+- Someone who knows an invited address can make that person's sign-in fail for a while: wrong guesses lock that address, and send caps stop new
+  codes. They do not get in, but the person is locked out until the limits clear.
+- Sessions last 12 hours and can only be ended early by rotating the secret (which signs everyone out).
+- The role is chosen by the person; it is a view of the demo, not a permission. Anyone invited can pick any role.
+- Codes: 5 tries per code, 10 failed tries per address per day, 3 codes per 15 minutes (30 seconds apart). More than 100 wrong
+  codes across all addresses in an hour makes sign-in answer "busy" for everyone until the hour clears.
 
 ## Design notes and limits (read before changing anything)
 
 - Codes are 6 digits from `crypto.getRandomValues` (no modulo bias), stored only as an HMAC-SHA-256 keyed with
-  `SESSION_SECRET` and bound to the email. Single use, 10 minutes, 5 tries, then locked until a new code is sent.
+  `SESSION_SECRET` and bound to the email. Single use, 10 minutes. Up to 3 unexpired codes stay valid at once (a resend does not kill the one already in the inbox); a
+  correct one deletes them all. 5 tries per batch of codes (reset when a new code is sent), and at most 10 failed tries per address
+  per rolling 24 hours however many codes are sent; past that, verify answers `locked` without comparing and start answers 200 but sends nothing.
+- An uninvited address gets a code record with no code that can match, so tries, lock, expiry and send limits answer exactly as for an
+  invited one. Invites are exact addresses (one KV read); verify re-checks the list before issuing a session.
+- Circuit breaker: one Durable Object instance with the fixed name `global|verify` (same class, so no extra migration) counts failed verifies across
+  all addresses. Over 100 in a rolling hour: every verify answers 429 `busy` until it clears, with one `verify_circuit_open` log line.
 - The Durable Object is named by a keyed hash of the email, so storage never holds an address.
 - The cookie is `__Host-kylo_session`: signed payload `{sub, role, roleText?, iat, exp}` (`roleText` only for Other: untrusted text, control characters stripped, whitespace collapsed, 60 characters at most, never logged), `Secure; HttpOnly; SameSite=Lax; Path=/`.
   It is stateless, so a single session cannot be revoked before it expires (except by rotating the secret).
 - The role is whatever the person chose at sign-in; it is a demo view, not a permission. Anyone invited can pick any role.
-- Per-IP limit: 20 `/auth/start` and 20 `/auth/verify` calls a minute per Cloudflare location (Cloudflare's Rate Limiting
+- Per-IP limit (IPv6 addresses count by their /64 prefix, IPv4 by full address): 20 `/auth/start` and 20 `/auth/verify` calls a minute per Cloudflare location (Cloudflare's Rate Limiting
   binding is per location and approximate). The per-email limits in the Durable Object are exact.
 - Email goes through `sendCode` in `src/mail.js`. To change provider, change only that function.
 - The sign-in page uses a strict Content-Security-Policy (no inline script or style, self-hosted fonts from

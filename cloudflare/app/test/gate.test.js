@@ -115,9 +115,9 @@ describe("gate with a session", () => {
     expect((await call("/", { headers: { ...HTML, cookie: await sessionCookie({ iat: now - 100, exp: now - 1 }) } })).status).toBe(302);
     expect((await call("/", { headers: { ...HTML, cookie: await sessionCookie({ role: "admin" }) } })).status).toBe(302);
   });
-  it("sign-out clears the cookie and goes to /sign-in (POST and GET)", async () => {
+  it("sign-out clears the cookie and goes to /sign-in (POST only)", async () => {
     const cookie = await sessionCookie();
-    for (const method of ["POST", "GET"]) {
+    for (const method of ["POST"]) {
       const r = await call("/auth/sign-out", { method, headers: { cookie } });
       expect(r.status).toBe(303);
       expect(r.headers.get("location")).toBe("/sign-in");

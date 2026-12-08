@@ -4,6 +4,7 @@ node_modules/
 # The real demo build is copied into public/ at deploy time. Never commit it.
 public/*
 !public/index.html
+!public/.assetsignore
 !public/sign-in.*
 !public/favicon*
 !public/apple-touch-icon.png

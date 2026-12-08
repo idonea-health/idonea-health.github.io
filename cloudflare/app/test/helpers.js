@@ -1,6 +1,7 @@
 import { env, createExecutionContext, waitOnExecutionContext, runInDurableObject } from "cloudflare:test";
 import worker from "../src/worker.js";
-import { gateName } from "../src/otp.js";
+import { gateName, GLOBAL_GATE } from "../src/otp.js";
+import { hmacHex } from "../src/crypto.js";
 
 export const ORIGIN = "https://app.test";
 export const SECRET = "test-secret-0123456789-0123456789-abcdef";
@@ -69,3 +70,13 @@ export async function readGateStorage(e, email) {
     return out;
   });
 }
+
+// The one global Durable Object (verify circuit breaker). Reset between tests so an open circuit never leaks.
+const globalStub = (e) => e.OTP.get(e.OTP.idFromName(GLOBAL_GATE));
+export async function setGlobalClock(e, nowFn) {
+  await runInDurableObject(globalStub(e), (instance) => { instance.now = nowFn; });
+}
+export async function resetGlobal(e) {
+  await runInDurableObject(globalStub(e), async (instance, state) => { delete instance.now; await state.storage.deleteAll(); });
+}
+export const logId = async (email) => (await hmacHex(SECRET, "log|" + email)).slice(0, 8);

@@ -40,7 +40,7 @@ export function safeEqual(a, b) {
   return diff === 0;
 }
 
-export async function shortHash(value) {
-  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value)));
-  return [...d.slice(0, 4)].map((b) => b.toString(16).padStart(2, "0")).join("");
+// A short keyed id for log lines: first 8 hex of HMAC-SHA-256(secret, "log|" + email). Not reversible without the secret.
+export async function logId(secret, email) {
+  return (await hmacHex(secret, "log|" + email)).slice(0, 8);
 }

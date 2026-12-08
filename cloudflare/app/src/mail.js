@@ -30,7 +30,7 @@ export function buildMessage(env, to, code) {
 </td></tr></table>
 <p style="margin:16px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#5C5F59;">Kylo Health</p>
 </td></tr></table></body></html>`;
-  return { from: parseFrom(env.MAIL_FROM), to, subject: `Your Kylo sign-in code: ${code}`, text, html };
+  return { from: parseFrom(env.MAIL_FROM), to, subject: "Your Kylo sign-in code", text, html };
 }
 
 // Local runs only: DEV_MAIL=log prints the code to the console instead of sending. Production never sets it.

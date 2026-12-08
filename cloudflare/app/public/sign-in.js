@@ -152,6 +152,8 @@
     }
 
     var GENERIC_ERROR = 'Something went wrong. Try again.';
+    var BUSY_ERROR = 'Too many tries right now. Try again in a few minutes.';
+    var UNAVAILABLE_ERROR = 'Sign-in is unavailable right now. Try again later.';
 
     function post(path, body) {
       return fetch(path, {
@@ -218,6 +220,9 @@
       post('/auth/start', roleBody()).then(function (r) {
         if (r.status === 200) {
           enterCodeState(30);
+        } else if (r.status === 503) {
+          setEmailError(UNAVAILABLE_ERROR);
+          workEmail.focus();
         } else if (r.status === 429) {
           setEmailError('Too many tries. Try again in ' + waitText(r.data) + ' seconds.');
           workEmail.focus();
@@ -385,6 +390,10 @@
           setOtpError('That code didn’t match. Check the email and try again.');
         } else if (err === 'expired') {
           setOtpError('That code didn’t match or has expired. Send a new one.');
+        } else if (err === 'busy') {
+          setOtpError(BUSY_ERROR);
+        } else if (r.status === 503) {
+          setOtpError(UNAVAILABLE_ERROR);
         } else if (r.status === 429) {
           setOtpError('Too many tries. Try again in ' + waitText(r.data) + ' seconds.');
         } else {
@@ -421,6 +430,9 @@
           otpInputs[0].focus();
           otpFeedback.textContent = '';
           setTimeout(function () { otpFeedback.textContent = 'A new code is on its way.'; }, 50);
+        } else if (r.status === 503) {
+          resendBtn.disabled = false;
+          setOtpError(UNAVAILABLE_ERROR);
         } else if (r.status === 429) {
           startCountdown(waitText(r.data));
         } else {

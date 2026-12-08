@@ -1,6 +1,6 @@
 // The /auth/* routes.
-import { json, rateLimited, redirect, sameOrigin, readJson, safeNext, logEvent, secure } from "./http.js";
-import { codeMac, gateName, randomCode } from "./otp.js";
+import { json, busy, rateLimited, redirect, sameOrigin, readJson, safeNext, logEvent } from "./http.js";
+import { codeMac, gateName, randomCode, GLOBAL_GATE } from "./otp.js";
 import { sendCode } from "./mail.js";
 import { ROLES, cleanRoleText, demoRole, signSession, sessionCookie, clearCookie } from "./session.js";
 
@@ -12,17 +12,28 @@ export function normaliseEmail(value) {
   return email.length <= 254 && EMAIL_SHAPE.test(email) ? email : null;
 }
 
-async function isInvited(env, email) {
-  const domain = email.slice(email.lastIndexOf("@"));
-  return (await env.INVITES.get(email)) !== null || (await env.INVITES.get(domain)) !== null;
-}
+// Only exact, lowercased addresses are invited (a single KV read). There are no domain-wide invites.
+const isInvited = async (env, email) => (await env.INVITES.get(email)) !== null;
 
 const gateFor = async (env, email) => env.OTP.get(env.OTP.idFromName(await gateName(env.SESSION_SECRET, email)));
+const globalGate = (env) => env.OTP.get(env.OTP.idFromName(GLOBAL_GATE));
+
+// IPv4: the full address. IPv6: the /64 prefix (first four groups), so one network cannot rotate addresses to dodge the limit.
+export function ipKey(ip) {
+  if (!ip.includes(":")) return ip;
+  const v4 = /(\d+\.\d+\.\d+\.\d+)$/.exec(ip); // ::ffff:1.2.3.4
+  if (v4) return v4[1];
+  const [head, tail] = ip.toLowerCase().split("::");
+  const a = head ? head.split(":") : [];
+  const b = tail === undefined ? [] : tail ? tail.split(":") : [];
+  const groups = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b];
+  return groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(":") + "::/64";
+}
 
 async function ipAllowed(env, request, kind) {
   if (!env.IP_LIMIT) return true;
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
-  return (await env.IP_LIMIT.limit({ key: `${kind}:${ip}` })).success;
+  return (await env.IP_LIMIT.limit({ key: `${kind}:${ipKey(ip)}` })).success;
 }
 
 // Checks shared by both POST routes. Returns {data} or {error: Response}.
@@ -51,14 +62,14 @@ export async function start(request, env, ctx) {
   const mac = await codeMac(env.SESSION_SECRET, email, code);
   const gate = await gateFor(env, email);
   const decision = await gate.start(role, roleText, invited ? mac : null);
-  if (!decision.ok) { await logEvent("auth.start", "rate_limited", email); return rateLimited(decision.retryAfter); }
+  if (!decision.ok) { await logEvent("auth.start", "rate_limited", email, env.SESSION_SECRET); return rateLimited(decision.retryAfter); }
 
-  await logEvent("auth.start", invited ? "sent" : "not_invited", email);
-  if (invited) {
+  await logEvent("auth.start", !invited ? "not_invited" : decision.send ? "sent" : "daily_cap", email, env.SESSION_SECRET);
+  if (invited && decision.send) {
     ctx.waitUntil(
       sendCode(env, email, code).then(
-        () => logEvent("mail.send", "ok", email),
-        (err) => logEvent("mail.send", "error:" + (err && err.code ? String(err.code).slice(0, 40) : "unknown"), email),
+        () => logEvent("mail.send", "ok", email, env.SESSION_SECRET),
+        (err) => logEvent("mail.send", "error:" + (err && err.code ? String(err.code).slice(0, 40) : "unknown"), email, env.SESSION_SECRET),
       ),
     );
   }
@@ -81,9 +92,17 @@ export async function verify(request, env) {
   const code = g.data.code;
   if (!email || typeof code !== "string" || !/^\d{6}$/.test(code)) return json({ error: "bad_request" }, 400);
 
+  // Circuit breaker: too many failed verifies across all emails lately.
+  const circuit = globalGate(env);
+  const state = await circuit.circuitCheck();
+  if (state.open) { await logEvent("auth.verify", "busy"); return busy(state.retryAfter); }
+
   const gate = await gateFor(env, email);
-  const out = await gate.verify(await codeMac(env.SESSION_SECRET, email, code));
-  await logEvent("auth.verify", out.result, email);
+  let out = await gate.verify(await codeMac(env.SESSION_SECRET, email, code));
+  if (out.failed && (await circuit.circuitFail()).opened) await logEvent("verify_circuit_open", "open");
+  // An invite removed after the code was sent must not sign in. Same answer as an expired code.
+  if (out.result === "ok" && !(await isInvited(env, email))) out = { result: "expired" };
+  await logEvent("auth.verify", out.result, email, env.SESSION_SECRET);
   if (out.result === "ok") {
     const hours = Number(env.SESSION_HOURS) > 0 ? Number(env.SESSION_HOURS) : 12;
     const iat = Math.floor(Date.now() / 1000);
@@ -95,8 +114,9 @@ export async function verify(request, env) {
   return json({ error: out.result }, 401); // "wrong" or "expired"
 }
 
+// POST only (a link or image could otherwise sign someone out), with the same Origin check as the other routes.
 export async function signOut(request) {
-  if (request.method === "POST" && !sameOrigin(request)) return json({ error: "forbidden" }, 403);
+  if (!sameOrigin(request)) return json({ error: "forbidden" }, 403);
   await logEvent("auth.sign_out", "ok");
   return redirect("/sign-in", 303, { "set-cookie": clearCookie() });
 }

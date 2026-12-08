@@ -19,13 +19,14 @@
     "run_worker_first": true
   },
 
-  // One Durable Object per email address: code hash, attempts, send limits (SQLite storage).
+  // One Durable Object per email address: code hashes, attempts, send limits (SQLite storage). The same class also runs
+  // as one fixed-name instance that counts failed verifies across all emails (a circuit breaker), so no new migration.
   "durable_objects": {
     "bindings": [{ "name": "OTP", "class_name": "OtpGate" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OtpGate"] }],
 
-  // Invite list. A key equal to a lowercased email, or "@domain.tld" for a whole domain. Any value (use "1").
+  // Invite list. A key equal to a lowercased email address. Any value (use "1"). Domain keys ("@domain.tld") invite nobody.
   "kv_namespaces": [
     { "binding": "INVITES", "id": "REPLACE_WITH_KV_NAMESPACE_ID_BEFORE_DEPLOY" }
   ],

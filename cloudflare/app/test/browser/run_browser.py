@@ -1,9 +1,9 @@
 # Browser run against `npm run dev` (DEV_MAIL=log, output saved to WRANGLER_LOG). Not part of `npm test`.
-#   cp .dev.vars.example .dev.vars; npx wrangler kv key put --binding INVITES --local "@example.org" 1
+#   cp .dev.vars.example .dev.vars        (invites are exact addresses only; this runner seeds the ones it uses itself)
 #   npm run dev > /tmp/wrangler.log 2>&1 &     then:   python3 -I test/browser/run_browser.py
 # Needs Playwright for Python and a Chromium (CHROME=path). Takes about 4 minutes (waits out the real 30 s resend gap
 # and the per-IP limiter). Screenshots go to SHOTS (default /tmp/signin-shots/).
-import re, sys, time, itertools
+import re, sys, time, itertools, json, subprocess, tempfile
 from playwright.sync_api import sync_playwright
 import os
 B = os.environ.get("BASE", "http://localhost:8787")
@@ -14,7 +14,12 @@ results, errors, csp = [], [], []
 n = itertools.count(1)
 def check(name, cond, info=""):
     results.append((name, bool(cond))); print(("PASS" if cond else "FAIL"), name, info, flush=True)
-def email(): return f"user{int(time.time())}{next(n)}@example.org"
+RUN = int(time.time())
+def email(): return f"user{RUN}{next(n)}@example.org"
+# Invites are exact addresses, so invite the 80 addresses this run will use (local KV, same store `npm run dev` reads).
+with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+    json.dump([{"key": f"user{RUN}{i}@example.org", "value": "1"} for i in range(1, 81)], f)
+subprocess.run(["npx", "wrangler", "kv", "bulk", "put", f.name, "--binding", "INVITES", "--local"], check=True, cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."), capture_output=True)
 def latest_code(addr, timeout=8):
     end = time.time() + timeout
     while time.time() < end:
@@ -34,7 +39,7 @@ with sync_playwright() as p:
         ctx = br.new_context(viewport={"width": w, "height": h})
         pg = ctx.new_page()
         pg.add_init_script("window.__csp=[];document.addEventListener('securitypolicyviolation',e=>window.__csp.push(e.violatedDirective+' '+e.blockedURI));")
-        pg.on("console", lambda m: errors.append((w, m.text, m.location.get('url',''))) if m.type == "error" and not re.match(r"Failed to load resource: the server responded with a status of (401|423|429) ", m.text) and not (m.text == "Failed to load resource: net::ERR_FAILED" and m.location.get("url","").endswith("/auth/start")) else None)  # Chrome logs expected; the aborted /auth/start is the deliberate network-failure test; Chrome logs expected 4xx answers from /auth/*; they are the designed wrong-code, locked and rate-limit replies
+        pg.on("console", lambda m: errors.append((w, m.text, m.location.get('url',''))) if m.type == "error" and not re.match(r"Failed to load resource: the server responded with a status of (401|423|429) ", m.text) and not re.match(r"Failed to load resource: the server responded with a status of 503 ", m.text) and not (m.text == "Failed to load resource: net::ERR_FAILED" and m.location.get("url","").endswith("/auth/start")) else None)  # Chrome logs expected; the aborted /auth/start is the deliberate network-failure test; Chrome logs expected 4xx answers from /auth/*; they are the designed wrong-code, locked and rate-limit replies
         pg.on("pageerror", lambda e: errors.append((w, "pageerror", str(e))))
         return ctx, pg
     def csp_hits(pg):
@@ -109,7 +114,7 @@ with sync_playwright() as p:
         pg.wait_for_selector("#state-code:not([hidden])")
         check(f"[{tag}] uninvited email gets the same code screen", "is on the invite list, we sent it" in pg.inner_text("#state-code"))
         type_code(pg, "123456"); pg.wait_for_selector("#otpError:not(:empty)")
-        check(f"[{tag}] uninvited code is refused plainly", "didn’t match or has expired" in pg.inner_text("#otpError"), pg.inner_text("#otpError"))
+        check(f"[{tag}] uninvited code is refused exactly like an invited one (wrong code)", "That code didn’t match. Check the email and try again." in pg.inner_text("#otpError"), pg.inner_text("#otpError"))
         pg.screenshot(path=S + f"2d-expired-{tag}.png")
         # network failure
         pg.click("#differentEmailBtn"); pg.route("**/auth/start", lambda r: r.abort())
@@ -117,6 +122,19 @@ with sync_playwright() as p:
         check(f"[{tag}] network failure message", "Something went wrong. Try again." in pg.inner_text("#emailError"), pg.inner_text("#emailError"))
         pg.screenshot(path=S + f"3c-network-error-{tag}.png")
         pg.unroute("**/auth/start")
+        # unavailable (config failure): 503 on start, shown inline on the form
+        pg.route("**/auth/start", lambda r: r.fulfill(status=503, content_type="application/json", body='{"error":"unavailable"}'))
+        pg.fill("#workEmail", email()); pg.click("#signInBtn"); pg.wait_for_timeout(500)
+        check(f"[{tag}] unavailable message", "Sign-in is unavailable right now. Try again later." in pg.inner_text("#emailError"), pg.inner_text("#emailError"))
+        pg.screenshot(path=S + f"3e-unavailable-{tag}.png"); check(f"[{tag}] unavailable no sideways scroll", no_hscroll(pg))
+        pg.unroute("**/auth/start")
+        # busy (global circuit open): 429 busy on verify, shown inline under the code boxes
+        pg.fill("#workEmail", email()); pg.click("#signInBtn"); pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(250)
+        pg.route("**/auth/verify", lambda r: r.fulfill(status=429, content_type="application/json", headers={"retry-after": "1800"}, body='{"error":"busy","retry_after":1800}'))
+        pg.locator("#otp-1").focus(); type_code(pg, "123456"); pg.wait_for_selector("#otpError:not(:empty)"); pg.wait_for_timeout(500)
+        check(f"[{tag}] busy message", "Too many tries right now. Try again in a few minutes." in pg.inner_text("#otpError"), pg.inner_text("#otpError"))
+        pg.screenshot(path=S + f"3d-busy-{tag}.png"); check(f"[{tag}] busy no sideways scroll", no_hscroll(pg))
+        pg.unroute("**/auth/verify"); pg.click("#differentEmailBtn")
         # happy path (mouse)
         pg.fill("#workEmail", ""); addr2 = email(); pg.fill("#workEmail", addr2); pg.click("#signInBtn")
         pg.wait_for_selector("#state-code:not([hidden])"); pg.locator("#otp-1").focus()
@@ -126,7 +144,9 @@ with sync_playwright() as p:
         ck = [c for c in ctx.cookies() if c["name"] == "__Host-kylo_session"]
         check(f"[{tag}] session cookie flags", ck and ck[0]["httpOnly"] and ck[0]["secure"] and ck[0]["sameSite"] == "Lax" and ck[0]["path"] == "/" and ck[0]["domain"] == "localhost", str(ck))
         pg.goto(B + "/sign-in"); check(f"[{tag}] signed-in /sign-in goes to /", pg.url == B + "/")
-        pg.goto(B + "/auth/sign-out"); check(f"[{tag}] sign-out lands on /sign-in", pg.url.startswith(B + "/sign-in"))
+        r = pg.evaluate("async()=>{const r=await fetch('/auth/sign-out',{method:'POST'});return [r.status,r.url]}")
+        check(f"[{tag}] sign-out (POST) lands on /sign-in", r[0] == 200 and r[1].startswith(B + "/sign-in"), str(r))
+        g = ctx.request.get(B + "/auth/sign-out", max_redirects=0); check(f"[{tag}] GET sign-out is refused (405)", g.status == 405, str(g.status))
         pg.goto(B + "/"); check(f"[{tag}] after sign-out the demo is gated", "/sign-in" in pg.url)
         check(f"[{tag}] no CSP violations", csp_hits(pg) == [], str(csp_hits(pg)))
         ctx.close()

@@ -1,7 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
-import { call, makeEnv, uniqueEmail, invite, start, codeFrom, cookieValue, setGateClock, readGateStorage, SECRET } from "./helpers.js";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { call, makeEnv, uniqueEmail, invite, start, codeFrom, cookieValue, setGateClock, readGateStorage, setGlobalClock, resetGlobal, logId, SECRET } from "./helpers.js";
+import { env as testEnv } from "cloudflare:test";
 import { verifySession } from "../src/session.js";
 import { codeMac } from "../src/otp.js";
+
+// Failed verifies count globally in real time, so start every test with a clean circuit breaker.
+beforeEach(() => resetGlobal(makeEnv()));
 
 const verifyCall = (email, code, e, extra = {}) => call("/auth/verify", { method: "POST", json: { email, code, ...extra }, e });
 
@@ -26,7 +30,8 @@ describe("POST /auth/start", () => {
     const m = e.sent[0];
     const code = codeFrom(e);
     expect(code).toMatch(/^\d{6}$/);
-    expect(m.subject).toBe(`Your Kylo sign-in code: ${code}`);
+    expect(m.subject).toBe("Your Kylo sign-in code");
+    expect(m.subject).not.toContain(code);
     expect(m.from).toEqual({ email: "signin@kylohealth.ai", name: "Kylo" });
     expect(m.text).toContain("It expires in 10 minutes.");
     expect(m.text).toContain("If you didn't ask for this, you can ignore this email.");
@@ -52,12 +57,16 @@ describe("POST /auth/start", () => {
     for (let i = 0; i < 300; i++) { const c = randomCode(); expect(c).toMatch(/^\d{6}$/); seen.add(c[0]); }
     expect(seen.size).toBeGreaterThan(5);
   });
-  it("domain-wide invite key works", async () => {
+  it("a domain key invites nobody; only exact lowercased addresses count", async () => {
     await invite("@clinic.example.org");
     const e = makeEnv();
-    await start("Dr.Who@Clinic.Example.org", "pi", e);
+    const r = await start("Dr.Who@Clinic.Example.org", "pi", e);
+    expect(r.status).toBe(200);
+    expect(e.sent.length).toBe(0);
+    await invite("dr.exact@clinic.example.org");
+    await start("Dr.Exact@Clinic.Example.org", "pi", e);
     expect(e.sent.length).toBe(1);
-    expect(e.sent[0].to).toBe("dr.who@clinic.example.org");
+    expect(e.sent[0].to).toBe("dr.exact@clinic.example.org");
   });
   it("normalises case and whitespace of the email", async () => {
     const a = uniqueEmail();
@@ -452,5 +461,277 @@ describe("logging", () => {
     expect(all).not.toContain("example.org");
     expect(all).not.toContain(code);
     for (const x of events) expect(x.who).toMatch(/^[0-9a-f]{8}$/);
+    const mine = events.filter((x) => x.event === "auth.start" && x.outcome === "sent");
+    expect(mine[0].who).toBe(await logId(a));
+  });
+});
+
+const wrongOf = (c) => (c === "000000" ? "111111" : "000000");
+const snap = async (r) => [r.status, await r.json()];
+
+describe("no enumeration after /auth/start", () => {
+  // Same steps for an invited and an uninvited address; every answer must be identical.
+  async function walk(invited, wrongs) {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    if (invited) await invite(a);
+    await start(a, "cro", e);
+    const w = invited ? wrongOf(codeFrom(e)) : "000000";
+    const out = [];
+    for (let i = 0; i < wrongs; i++) out.push(await snap(await verifyCall(a, w, e)));
+    return out;
+  }
+  for (const n of [1, 5, 6]) {
+    it(`start then ${n} wrong verify(s): same status and body, invited or not`, async () => {
+      const yes = await walk(true, n);
+      const no = await walk(false, n);
+      expect(no).toEqual(yes);
+      if (n === 1) expect(yes[0]).toEqual([401, { error: "wrong" }]);
+      if (n >= 5) expect(yes[4]).toEqual([423, { error: "locked" }]);
+      if (n === 6) expect(yes[5]).toEqual([423, { error: "locked" }]);
+    });
+  }
+  it("an uninvited address's code record exists but never matches", async () => {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    await start(a, "cro", e);
+    const stored = await readGateStorage(e, a);
+    expect(JSON.stringify(stored)).toContain('"mac":null');
+  });
+  it("the daily cap (10 failed tries per 24 h across codes) answers identically, invited or not", async () => {
+    async function run(invited) {
+      const e = makeEnv();
+      const a = uniqueEmail();
+      if (invited) await invite(a);
+      let t = 50_000_000;
+      await setGateClock(e, a, () => t);
+      const answers = [];
+      let lastCode = null;
+      for (let batch = 0; batch < 2; batch++) {
+        answers.push(await snap(await start(a, "cro", e)));
+        lastCode = invited ? codeFrom(e) : "123456";
+        for (let i = 0; i < 5; i++) answers.push(await snap(await verifyCall(a, wrongOf(lastCode), e)));
+        t += 31_000;
+      }
+      const startAfter = await snap(await start(a, "cro", e)); // 200, nothing sent
+      answers.push(startAfter);
+      answers.push(await snap(await verifyCall(a, lastCode, e))); // no comparison: locked
+      const sentBefore = e.sent.length;
+      t += 31_000;
+      answers.push(await snap(await start(a, "cro", e)));
+      expect(e.sent.length).toBe(sentBefore);
+      // 24 h later it opens again
+      t += 24 * 3600_000 + 1;
+      answers.push(await snap(await start(a, "cro", e)));
+      if (invited) {
+        expect(e.sent.length).toBe(sentBefore + 1);
+        expect((await verifyCall(a, codeFrom(e), e)).status).toBe(200);
+      } else expect(e.sent.length).toBe(0);
+      return answers;
+    }
+    const yes = await run(true);
+    const no = await run(false);
+    expect(no).toEqual(yes);
+    expect(yes[12]).toEqual([200, { ok: true }]);
+    expect(yes[13]).toEqual([423, { error: "locked" }]);
+  });
+  it("the daily cap refuses even the right code with no comparison", async () => {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    await invite(a);
+    let t = 70_000_000;
+    await setGateClock(e, a, () => t);
+    await start(a, "cro", e);
+    const first = codeFrom(e);
+    for (let i = 0; i < 5; i++) await verifyCall(a, wrongOf(first), e);
+    t += 31_000;
+    await start(a, "cro", e);
+    const second = codeFrom(e);
+    for (let i = 0; i < 5; i++) await verifyCall(a, wrongOf(second), e);
+    t += 31_000;
+    await start(a, "cro", e);
+    expect((await verifyCall(a, second, e)).status).toBe(423);
+  });
+});
+
+describe("several codes stay valid", () => {
+  it("a second send does not kill the first code; any works; success deletes all", async () => {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    await invite(a);
+    let t = 20_000_000;
+    await setGateClock(e, a, () => t);
+    await start(a, "cro", e);
+    const c1 = codeFrom(e);
+    t += 31_000;
+    await start(a, "cro", e);
+    const c2 = codeFrom(e);
+    t += 31_000;
+    await start(a, "cro", e);
+    const c3 = codeFrom(e);
+    const distinct = new Set([c1, c2, c3]).size === 3;
+    const r = await verifyCall(a, c1, e);
+    expect(r.status).toBe(200);
+    if (distinct) {
+      const again = await verifyCall(a, c2, e);
+      expect(again.status).toBe(401);
+      expect((await again.json()).error).toBe("expired");
+    }
+  });
+  it("each code has its own expiry", async () => {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    await invite(a);
+    let t = 30_000_000;
+    await setGateClock(e, a, () => t);
+    await start(a, "cro", e);
+    const c1 = codeFrom(e);
+    t += 5 * 60_000;
+    await start(a, "cro", e);
+    const c2 = codeFrom(e);
+    t += 5 * 60_000 + 1000; // first is now expired, second still good
+    if (c1 !== c2) expect((await verifyCall(a, c1, e)).status).toBe(401);
+    expect((await verifyCall(a, c2, e)).status).toBe(200);
+  });
+  it("keeps at most 3 codes", async () => {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    await invite(a);
+    let t = 40_000_000;
+    await setGateClock(e, a, () => t);
+    for (let i = 0; i < 3; i++) { await start(a, "cro", e); t += 31_000; }
+    const stored = await readGateStorage(e, a);
+    expect(stored.codes.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("verify re-checks the invite list", () => {
+  it("an invite removed after the code was sent does not sign in, and answers like expired", async () => {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    await invite(a);
+    await start(a, "cro", e);
+    const code = codeFrom(e);
+    await testEnv.INVITES.delete(a);
+    const r = await verifyCall(a, code, e);
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual({ error: "expired" });
+    expect(cookieValue(r)).toBeNull();
+  });
+});
+
+describe("global verify circuit", () => {
+  it("over 100 failed verifies in an hour: everyone gets 429 busy, one log line, then it clears", async () => {
+    const e = makeEnv();
+    let t = 1_000_000_000;
+    await setGlobalClock(e, () => t);
+    const spy = vi.spyOn(console, "log");
+    try {
+      for (let i = 0; i < 100; i++) {
+        const a = uniqueEmail();
+        await start(a, "cro", e);
+        expect((await verifyCall(a, "000000", e)).status).toBe(401);
+      }
+      const good = uniqueEmail();
+      await invite(good);
+      await start(good, "cro", e);
+      const goodCode = codeFrom(e);
+      const other = uniqueEmail();
+      await start(other, "cro", e);
+      expect((await verifyCall(other, "000000", e)).status).toBe(401); // the 101st failure
+      const busy = await verifyCall(good, goodCode, e);
+      expect(busy.status).toBe(429);
+      const body = await busy.json();
+      expect(body.error).toBe("busy");
+      expect(body.retry_after).toBeGreaterThan(0);
+      expect(busy.headers.get("retry-after")).toBe(String(body.retry_after));
+      expect((await verifyCall(good, goodCode, e)).status).toBe(429);
+      const opens = spy.mock.calls.map((c) => c.join(" ")).filter((l) => l.includes('"verify_circuit_open"'));
+      expect(opens.length).toBe(1);
+      t += 3600_000 + 1;
+      expect((await verifyCall(good, goodCode, e)).status).toBe(200);
+    } finally {
+      spy.mockRestore();
+      await resetGlobal(e);
+    }
+  });
+  it("100 failures do not open it, and correct codes are not counted", async () => {
+    const e = makeEnv();
+    await setGlobalClock(e, () => 2_000_000_000);
+    try {
+      for (let i = 0; i < 100; i++) {
+        const a = uniqueEmail();
+        await start(a, "cro", e);
+        await verifyCall(a, "000000", e);
+      }
+      const good = uniqueEmail();
+      await invite(good);
+      await start(good, "cro", e);
+      expect((await verifyCall(good, codeFrom(e), e)).status).toBe(200);
+    } finally { await resetGlobal(e); }
+  });
+});
+
+describe("per-IP key", () => {
+  async function keyFor(ip) {
+    let key = null;
+    const e = makeEnv({ IP_LIMIT: { limit: async (o) => { key = o.key; return { success: true }; } } });
+    await call("/auth/start", { method: "POST", headers: { "cf-connecting-ip": ip }, json: { email: "bad", role: "cro" }, e });
+    return key;
+  }
+  it("IPv6 is keyed on the /64 prefix, however it is written; IPv4 on the full address", async () => {
+    const a = await keyFor("2001:db8:1:2:aaaa:bbbb:cccc:dddd");
+    expect(await keyFor("2001:db8:1:2:1:2:3:4")).toBe(a);
+    expect(await keyFor("2001:0DB8:0001:0002::9")).toBe(a);
+    expect(await keyFor("2001:db8:1:3::9")).not.toBe(a);
+    expect(await keyFor("2001:db8::1")).toBe(await keyFor("2001:0db8:0:0:0:0:0:2"));
+    expect(await keyFor("203.0.113.7")).toBe("start:203.0.113.7");
+    expect(await keyFor("203.0.113.8")).not.toBe("start:203.0.113.7");
+  });
+});
+
+describe("configuration failure fails closed", () => {
+  for (const [label, secret] of [["unset", undefined], ["too short", "x".repeat(31)]]) {
+    it(`SESSION_SECRET ${label}: /auth/* answer 503, the gate treats everyone as signed out, one config_error line`, async () => {
+      const e = makeEnv({ SESSION_SECRET: secret });
+      const spy = vi.spyOn(console, "log");
+      const s = await call("/auth/start", { method: "POST", json: { email: "a@example.org", role: "cro" }, e });
+      expect(s.status).toBe(503);
+      expect(await s.json()).toEqual({ error: "unavailable" });
+      const lines = spy.mock.calls.map((c) => c.join(" "));
+      expect(lines.filter((l) => l.includes('"config_error"')).length).toBe(1);
+      const v = await call("/auth/verify", { method: "POST", json: { email: "a@example.org", code: "123456" }, e });
+      expect(v.status).toBe(503);
+      expect(await v.json()).toEqual({ error: "unavailable" });
+      expect((await call("/auth/sign-out", { method: "POST", e })).status).toBe(503);
+      // a session signed with that same weak secret must not open the gate
+      const { signSession } = await import("../src/session.js");
+      const now = Math.floor(Date.now() / 1000);
+      const token = await signSession(secret || "", { sub: "x@example.org", role: "cro", iat: now, exp: now + 600 }).catch(() => "x.y");
+      const g = await call("/", { headers: { accept: "text/html", cookie: `__Host-kylo_session=${token}` }, e });
+      expect(g.status).toBe(302);
+      expect((await call("/api", { headers: { cookie: `__Host-kylo_session=${token}` }, e })).status).toBe(401);
+      expect((await call("/sign-in", { headers: { accept: "text/html" }, e })).status).toBe(200);
+      spy.mockRestore();
+    });
+  }
+});
+
+describe("sign-out", () => {
+  it("is POST only: GET is 405", async () => {
+    const r = await call("/auth/sign-out");
+    expect(r.status).toBe(405);
+    expect(r.headers.get("set-cookie")).toBeNull();
+  });
+  it("POST with a same-origin Origin clears the cookie; a foreign Origin is 403", async () => {
+    const ok = await call("/auth/sign-out", { method: "POST" });
+    expect(ok.status).toBe(303);
+    expect(ok.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect((await call("/auth/sign-out", { method: "POST", headers: { origin: "https://evil.example" } })).status).toBe(403);
+  });
+  it("nothing on the sign-in page links to it", async () => {
+    const html = await (await call("/sign-in", { headers: { accept: "text/html" } })).text();
+    const js = await (await call("/sign-in.js")).text();
+    expect(html + js).not.toContain("sign-out");
   });
 });
