@@ -51,12 +51,14 @@ describe("gate without a session", () => {
     expect(page).not.toContain("Prototype");
     expect(page).not.toContain("notinvited");
   });
-  it("every font file the page uses is public, and the dropped Mukta 300 is not served", async () => {
+  it("every font file the page uses is public, and the dropped weights are not served", async () => {
     const css = await (await call("/sign-in.css", { headers: HTML })).text();
     const used = [...css.matchAll(/url\((\/fonts\/[^)]+)\)/g)].map((m) => m[1]);
-    expect(used.length).toBe(6);
+    expect(used.length).toBe(3);
     for (const p of used) expect((await call(p, { headers: HTML })).status, p).toBe(200);
-    expect((await call("/fonts/mukta-latin-300-normal.woff2", { headers: HTML })).status).not.toBe(200);
+    for (const gone of ["mukta-latin-300", "mukta-latin-400", "mukta-latin-600", "arimo-latin-700"]) {
+      expect((await call(`/fonts/${gone}-normal.woff2`, { headers: HTML })).status, gone).not.toBe(200);
+    }
   });
   it("the sign-in page offers the new roles in order, with Other and its field hidden until chosen", async () => {
     const page = await (await call("/sign-in", { headers: HTML })).text();

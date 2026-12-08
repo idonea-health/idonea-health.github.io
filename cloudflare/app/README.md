@@ -28,7 +28,7 @@ the demo later wants a "Sign out" button, it needs only a small form: `<form met
 | `src/otp.js` | The Durable Object: up to 3 live code hashes, 5 tries per batch of codes, 10 failed tries per address per 24 hours, send limits (3 per 15 minutes, 30 seconds apart). One extra instance with a fixed name is the global circuit breaker (see Design notes). |
 | `src/session.js`, `src/crypto.js`, `src/http.js` | Signed cookie, HMAC helpers, security headers, request checks, log lines. |
 | `src/mail.js` | `sendCode(env, to, code)`: the only place that talks to the mail provider. |
-| `public/` | Static files: the sign-in page (`sign-in.html`, `.css`, `.js`, self-hosted fonts (Arimo 400/600/700, Mukta 400/500/600), favicons) and a **placeholder** `index.html`. |
+| `public/` | Static files: the sign-in page (`sign-in.html`, `.css`, `.js`, self-hosted fonts (Arimo 400/600, Mukta 500), favicons) and a **placeholder** `index.html`. |
 | `test/` | Vitest tests in the Workers runtime (`*.test.js`) and a Playwright browser run (`browser/run_browser.py`). |
 | `scripts/predeploy.mjs` | Stops a production deploy while `public/index.html` is still the placeholder. |
 

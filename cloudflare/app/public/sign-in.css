@@ -1,34 +1,23 @@
 @font-face{font-family:'Arimo';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/arimo-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Arimo';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/arimo-latin-600-normal.woff2) format('woff2')}
-@font-face{font-family:'Arimo';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/arimo-latin-700-normal.woff2) format('woff2')}
-@font-face{font-family:'Mukta';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/mukta-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Mukta';font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/mukta-latin-500-normal.woff2) format('woff2')}
-@font-face{font-family:'Mukta';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/mukta-latin-600-normal.woff2) format('woff2')}
   :root {
     --paper: #F3F5F1;
     --surface: #FFFFFF;
     --surface-subtle: #F8F8F6;
-    --basalt: #161A18;
-    --basalt-ink: #F3F5F1;
-    --basalt-muted: #A3A8A2;
-    --basalt-hairline: #2B302C;
-
     --ink: #22201E;
     --ink-secondary: #52554F;
-    --ink-muted: #5C5F59;
     --hairline: #CDD2CA;
     --hairline-soft: #E1E3DF;
-
     --ochre: #8E5626;
     --ochre-hover: #73441C;
     --ochre-active: #5F3716;
-
     --status-error: #B33427;
 
     --font-display: 'Mukta', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-ui: 'Arimo', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-data: 'Arimo', -apple-system, BlinkMacSystemFont, sans-serif;
 
-    --radius: 4px;
+    --radius-sm: 4px;
   }
 
   *, *::before, *::after {
@@ -38,16 +27,16 @@
   }
 
   ::selection {
-    background: var(--ink);
+    background: var(--ochre);
     color: #FFFFFF;
   }
 
   html {
     background: var(--paper);
     color: var(--ink);
-    font-family: var(--font-ui);
+    font-family: var(--font-data);
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -87,127 +76,65 @@
     outline-offset: 2px;
   }
 
-  /* ── Top bar ─────────────────────────────────────────────────────── */
-  .topbar {
-    height: 48px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--hairline);
-    padding: 0 28px;
+  /* ── Page frame ──────────────────────────────────────────────────── */
+  .page-shell {
+    flex: 1;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 32px 28px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  /* ── Top wordmark bar ────────────────────────────────────────────── */
+  .brand-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--hairline);
   }
 
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    border-radius: var(--radius);
+    gap: 10px;
+    border-radius: var(--radius-sm);
     color: var(--ink);
   }
 
-  .brand svg,
-  .context-brand svg {
+  .brand svg {
     display: block;
     flex-shrink: 0;
   }
 
   .brand-wordmark {
     font-family: var(--font-display);
-    font-size: 22px;
+    font-size: 26px;
     font-weight: 500;
     letter-spacing: -0.03em;
     line-height: 1;
     color: var(--ink);
   }
 
-  .topbar-demo {
-    font-size: 13px;
-    color: var(--ink-secondary);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-color: var(--hairline);
-    transition: color 120ms ease, text-decoration-color 120ms ease;
-  }
-
-  .topbar-demo:hover {
-    color: var(--ink);
-    text-decoration-color: var(--ink);
-  }
-
-  /* ── Main layout ─────────────────────────────────────────────────── */
-  .main {
-    flex: 1;
-    width: 100%;
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: 56px 28px 64px;
-    display: flex;
-    align-items: center;
-  }
-
-  .signin-shell {
-    width: 100%;
+  /* ── Two-pane frame ──────────────────────────────────────────────── */
+  .instrument-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 440px;
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
     border: 1px solid var(--hairline);
-    border-radius: var(--radius);
-    background: var(--surface);
-    overflow: hidden;
-    /* Tall enough for every state, so the shell does not change height when the right panel does. */
-    min-height: 680px;
+    background: var(--paper);
+    /* Tall enough for the tallest normal state (Other chosen), so the frame keeps its size from state to state. Error lines fill the free space; only Other with both of its errors showing grows it. */
+    min-height: 720px;
   }
 
-  /* Left editorial panel (Basalt) */
-  .context-panel {
-    background: var(--basalt);
-    color: var(--basalt-ink);
-    padding: 44px 40px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 40px;
-    border-right: 1px solid var(--hairline);
-  }
-
-  .context-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--basalt-ink);
-  }
-
-  .context-wordmark {
-    font-family: var(--font-display);
-    font-size: 20px;
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    line-height: 1;
-    color: var(--basalt-ink);
-  }
-
-  .context-statement {
-    font-family: var(--font-display);
-    font-size: 28px;
-    font-weight: 400;
-    line-height: 1.25;
-    letter-spacing: -0.015em;
-    color: var(--basalt-ink);
-    max-width: 360px;
-  }
-
-  .context-meta {
-    padding-top: 20px;
-    border-top: 1px solid var(--basalt-hairline);
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--basalt-muted);
-  }
-
-  /* Right form panel */
+  /* Left: the form, one state at a time, on the white surface */
   .form-panel {
     background: var(--surface);
-    padding: 40px 40px 36px;
+    border-right: 1px solid var(--hairline);
+    padding: 36px 36px 32px;
     display: flex;
     flex-direction: column;
   }
@@ -224,14 +151,19 @@
     transform: translateY(6px);
   }
 
+  /* The hand-off has little to show: centre it in the pane, in line with the statement beside it */
+  #state-done {
+    justify-content: center;
+  }
+
   .form-heading {
     font-family: var(--font-display);
-    font-size: 26px;
+    font-size: 30px;
     font-weight: 500;
     line-height: 1.15;
     letter-spacing: -0.015em;
     color: var(--ink);
-    margin-bottom: 24px;
+    margin-bottom: 22px;
   }
 
   .form-heading:focus {
@@ -245,8 +177,8 @@
   .form-lede {
     font-size: 14px;
     color: var(--ink-secondary);
-    line-height: 1.5;
-    margin-bottom: 24px;
+    line-height: 1.45;
+    margin-bottom: 22px;
   }
 
   .form-lede strong {
@@ -258,26 +190,26 @@
   .signin-form {
     display: flex;
     flex-direction: column;
-    gap: 22px;
-    margin-bottom: 18px;
+    gap: 20px;
+    margin-bottom: 22px;
   }
 
   .field-group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
 
   .field-label {
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--ink);
   }
 
   .field-error {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
-    line-height: 1.4;
+    line-height: 1.45;
     color: var(--status-error);
   }
 
@@ -285,27 +217,33 @@
     display: none;
   }
 
-  /* Role bullet list */
+  /* Role single-choice list */
   .role-list {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 2px;
+    border-top: 1px solid var(--hairline-soft);
+    padding-top: 6px;
   }
 
   .role-item {
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
 
   .role-bullet {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 10px;
+    padding: 6px 4px;
     cursor: pointer;
     user-select: none;
-    padding: 2px 0;
-    align-self: flex-start;
+    border-radius: var(--radius-sm);
+    transition: background-color 120ms ease;
+  }
+
+  .role-bullet:hover {
+    background: var(--surface-subtle);
   }
 
   .role-bullet input[type="radio"] {
@@ -316,30 +254,25 @@
   }
 
   .radio-mark {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
+    border: 1px solid var(--ink-secondary);
     border-radius: 50%;
-    border: 1.5px solid var(--hairline);
     background: var(--surface);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-grid;
+    place-content: center;
     flex-shrink: 0;
     transition: border-color 120ms ease;
   }
 
   .radio-mark::after {
     content: "";
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: var(--ink);
     transform: scale(0);
     transition: transform 120ms ease;
-  }
-
-  .role-bullet:hover .radio-mark {
-    border-color: var(--ink-secondary);
   }
 
   .role-bullet input[type="radio"]:checked + .radio-mark {
@@ -361,34 +294,31 @@
     line-height: 1.35;
   }
 
+  /* Conditional "Your role" field */
   .other-role-wrap {
-    padding-left: 26px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
-  }
-
-  .sub-label {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink-secondary);
+    gap: 6px;
+    padding-left: 25px;
+    margin-top: 12px;
   }
 
   /* Text inputs */
   .text-input {
-    height: 38px;
     width: 100%;
+    height: 38px;
     padding: 0 12px;
     background: var(--surface);
     border: 1px solid var(--hairline);
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     font-size: 14px;
     color: var(--ink);
     transition: border-color 120ms ease;
   }
 
   .text-input::placeholder {
-    color: var(--ink-muted);
+    color: var(--ink-secondary);
+    opacity: 0.72;
   }
 
   .text-input:hover {
@@ -433,14 +363,14 @@
     padding: 0;
     text-align: center;
     font-family: var(--font-display);
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 
   .otp-input:disabled {
     background: var(--surface-subtle);
-    color: var(--ink-muted);
+    color: var(--ink-secondary);
     cursor: not-allowed;
   }
 
@@ -448,20 +378,20 @@
     border-color: var(--hairline);
   }
 
-  /* Primary button (only ochre element) */
+  /* Primary button */
   .btn-primary {
-    height: 40px;
     width: 100%;
+    height: 40px;
     padding: 0 16px;
-    border-radius: var(--radius);
     background: var(--ochre);
     color: #FFFFFF;
+    border-radius: var(--radius-sm);
     font-size: 14px;
     font-weight: 600;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 140ms ease, transform 80ms ease;
+    transition: background-color 140ms ease, transform 100ms ease;
   }
 
   .btn-primary:hover {
@@ -487,72 +417,58 @@
     gap: 4px 12px;
   }
 
-  .quiet-action {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-color: var(--hairline);
-    transition: text-decoration-color 120ms ease;
-  }
-
-  .quiet-action:hover {
-    text-decoration-color: var(--ink);
-  }
-
-  .quiet-action:disabled {
-    color: var(--ink-secondary);
-    text-decoration: none;
-    cursor: default;
-  }
-
   .inline-feedback {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
     color: var(--ink-secondary);
-    min-height: 18px;
-    margin-top: -10px;
+    line-height: 1.45;
+    min-height: 19px;
   }
 
-  .form-foot {
+  /* Fine print and quiet links */
+  .signin-meta {
     margin-top: auto;
-    padding-top: 16px;
-    border-top: 1px solid var(--hairline-soft);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline-soft);
   }
 
   .fine-print {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--ink-secondary);
     line-height: 1.45;
   }
 
-  .quiet-link-row {
-    font-size: 12.5px;
+  .quiet-link,
+  .quiet-action {
+    font-size: 13px;
     color: var(--ink-secondary);
+    border-bottom: 1px solid var(--hairline);
+    padding-bottom: 1px;
+    transition: color 120ms ease, border-color 120ms ease;
   }
 
   .quiet-link {
-    color: var(--ink);
-    font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-color: var(--hairline);
-    transition: text-decoration-color 120ms ease;
+    align-self: flex-start;
   }
 
-  .quiet-link:hover {
-    text-decoration-color: var(--ink);
+  .quiet-link:hover,
+  .quiet-action:hover:not(:disabled) {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .quiet-action:disabled {
+    border-bottom-color: transparent;
+    cursor: default;
   }
 
   /* Hand-off: a quiet indeterminate line */
   .progress {
     position: relative;
     height: 4px;
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     background: var(--hairline-soft);
     overflow: hidden;
   }
@@ -564,7 +480,7 @@
     bottom: 0;
     left: 0;
     width: 35%;
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     background: var(--ink);
     animation: indeterminate 1.1s ease-in-out infinite;
   }
@@ -574,93 +490,99 @@
     to { transform: translateX(300%); }
   }
 
-  /* ── Footer ──────────────────────────────────────────────────────── */
-  .site-footer {
-    border-top: 1px solid var(--hairline-soft);
-    background: var(--paper);
-    padding: 18px 28px;
+  /* Right: a quiet pane holding one statement */
+  .statement-pane {
+    padding: 36px 36px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 
-  .footer-inner {
-    max-width: 984px; /* lines up with the edges of the shell above (1040px less the page padding) */
-    margin: 0 auto;
+  .brand-line {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    max-width: 420px;
+  }
+
+  /* ── Footer ──────────────────────────────────────────────────────── */
+  .site-footer {
+    padding-top: 16px;
+    border-top: 1px solid var(--hairline);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px 24px;
+    gap: 12px 28px;
     font-size: 12.5px;
     color: var(--ink-secondary);
   }
 
-  .footer-links {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    flex-wrap: wrap;
-  }
-
   .footer-brand {
-    font-weight: 600;
     color: var(--ink);
+    font-weight: 600;
   }
 
   .footer-link {
-    color: var(--ink-secondary);
     transition: color 120ms ease;
   }
 
   .footer-link:hover {
     color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
 
   /* ── Responsive ──────────────────────────────────────────────────── */
   @media (max-width: 860px) {
-    .main {
-      padding: 32px 20px 48px;
-      align-items: flex-start;
+    /* Stacked: the frame stays put under the header while its height changes with the state; the footer sits at the bottom */
+    .page-shell {
+      justify-content: flex-start;
     }
-    .signin-shell {
+    .site-footer {
+      margin-top: auto;
+    }
+    .instrument-grid {
       grid-template-columns: 1fr;
       min-height: 0;
     }
-    .context-panel {
-      padding: 28px 24px;
-      gap: 20px;
+    .form-panel {
       border-right: none;
+    }
+    /* The panes stack: the statement becomes a short strip above the form */
+    .statement-pane {
+      order: -1;
       border-bottom: 1px solid var(--hairline);
     }
-    .context-statement {
-      font-size: 22px;
-      max-width: none;
-    }
-    .form-panel {
-      padding: 28px 24px;
+    .brand-line {
+      font-size: 24px;
     }
   }
 
   @media (max-width: 520px) {
-    .topbar {
-      padding: 0 16px;
+    .page-shell {
+      padding: 20px 16px 24px;
     }
-    .main {
-      padding: 20px 16px 36px;
+    .form-panel,
+    .statement-pane {
+      padding: 24px 20px;
     }
-    .context-panel {
-      padding: 22px 18px;
+    .form-heading {
+      font-size: 26px;
     }
-    .form-panel {
-      padding: 24px 18px;
+    .brand-line {
+      font-size: 20px;
+      line-height: 1.3;
     }
-    .site-footer {
-      padding: 6px 16px;
+    .brand-bar {
+      padding-bottom: 4px;
+    }
+    .otp-row {
+      gap: 6px;
     }
 
     /* Tap targets of at least 44px, by padding and min-height only */
     .brand,
-    .topbar-demo,
     .footer-link,
     .quiet-link,
     .quiet-action {
@@ -668,37 +590,31 @@
       align-items: center;
       min-height: 44px;
     }
-    .role-list {
-      gap: 0;
+    .quiet-link,
+    .quiet-action {
+      border-bottom: none;
+      padding-bottom: 0;
+      text-decoration: underline;
+      text-decoration-color: var(--hairline);
+      text-underline-offset: 3px;
+    }
+    .quiet-link:hover,
+    .quiet-action:hover:not(:disabled) {
+      text-decoration-color: var(--ink);
+    }
+    .quiet-action:disabled {
+      text-decoration: none;
     }
     .role-bullet {
       min-height: 44px;
-      align-self: stretch;
-    }
-    .other-role-wrap {
-      padding-bottom: 8px;
     }
     .text-input,
     .btn-primary {
       height: 44px;
     }
-    .otp-row {
-      gap: 6px;
-    }
-    .otp-input {
-      font-size: 20px;
-    }
-    .quiet-link-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: 4px;
-    }
-    .footer-links {
+    .site-footer {
+      padding-top: 4px;
       gap: 0 20px;
-    }
-    .inline-feedback {
-      margin-top: -6px;
     }
   }
 

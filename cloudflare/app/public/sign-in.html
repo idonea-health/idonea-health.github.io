@@ -14,33 +14,16 @@
 </head>
 <body>
 
-  <header class="topbar">
-    <a href="https://kylohealth.ai/" class="brand" aria-label="kylo home">
-      <svg width="20" height="20" viewBox="0 0 100 100" aria-hidden="true"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg>
-      <span class="brand-wordmark">kylo</span>
-    </a>
+  <div class="page-shell">
+    <header class="brand-bar">
+      <a href="https://kylohealth.ai/" class="brand" aria-label="kylo home" target="_blank" rel="noopener">
+        <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg>
+        <span class="brand-wordmark">kylo</span>
+      </a>
+    </header>
 
-    <a href="https://kylohealth.ai/demo.html" class="topbar-demo">Book a demo</a>
-  </header>
-
-  <main class="main">
-    <div class="signin-shell">
-
-      <!-- Left context panel: stays put while the right panel changes state -->
-      <aside class="context-panel" aria-label="About Kylo">
-        <div class="context-brand" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg>
-          <span class="context-wordmark">kylo</span>
-        </div>
-
-        <p class="context-statement">Clinical trial infrastructure for the next generation of medicine.</p>
-
-        <div class="context-meta">
-          Invitation-only access for participating practices, investigators, and trial sponsors.
-        </div>
-      </aside>
-
-      <!-- Right panel: one state at a time -->
+    <main class="instrument-grid">
+      <!-- Form pane: one state at a time -->
       <div class="form-panel">
 
         <!-- State 1: Sign in -->
@@ -108,7 +91,7 @@
                 </label>
 
                 <div class="other-role-wrap" id="otherRoleWrap" hidden>
-                  <label class="sub-label" for="otherRoleInput">Your role</label>
+                  <label class="field-label" for="otherRoleInput">Your role</label>
                   <input
                     type="text"
                     id="otherRoleInput"
@@ -141,11 +124,9 @@
             <button type="submit" class="btn-primary" id="signInBtn">Continue</button>
           </form>
 
-          <div class="form-foot">
+          <div class="signin-meta">
             <p class="fine-print">Access is by invitation. You'll get a one-time code by email.</p>
-            <p class="quiet-link-row">
-              Not invited yet? <a href="https://kylohealth.ai/demo.html" class="quiet-link">Book a demo</a>
-            </p>
+            <a href="https://kylohealth.ai/demo.html" class="quiet-link" target="_blank" rel="noopener">Not invited yet? Book a demo</a>
           </div>
         </section>
 
@@ -178,10 +159,9 @@
             <div class="inline-feedback" id="otpFeedback" aria-live="polite"></div>
           </form>
 
-          <div class="form-foot">
-            <p class="quiet-link-row">
-              <span>No code after a minute? Access is by invitation.</span> <a href="https://kylohealth.ai/demo.html" class="quiet-link">Book a demo</a>
-            </p>
+          <div class="signin-meta">
+            <p class="fine-print">No code after a minute? Access is by invitation.</p>
+            <a href="https://kylohealth.ai/demo.html" class="quiet-link" target="_blank" rel="noopener">Book a demo</a>
           </div>
         </section>
 
@@ -194,19 +174,19 @@
 
       </div>
 
-    </div>
-  </main>
+      <!-- Statement pane: stays put and identical in every state -->
+      <aside class="statement-pane" aria-label="About Kylo">
+        <p class="brand-line">Clinical trial infrastructure for the next generation of medicine.</p>
+      </aside>
+    </main>
 
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-links">
-        <span class="footer-brand">Kylo Health</span>
-        <a href="mailto:nilesh@kylohealth.ai" class="footer-link">Contact</a>
-        <a href="https://kylohealth.ai/privacy.html" class="footer-link">Privacy</a>
-        <a href="https://kylohealth.ai/terms.html" class="footer-link">Terms</a>
-      </div>
-    </div>
-  </footer>
+    <footer class="site-footer">
+      <span class="footer-brand">Kylo Health</span>
+      <a href="mailto:nilesh@kylohealth.ai" class="footer-link" target="_blank" rel="noopener">Contact</a>
+      <a href="https://kylohealth.ai/privacy.html" class="footer-link" target="_blank" rel="noopener">Privacy</a>
+      <a href="https://kylohealth.ai/terms.html" class="footer-link" target="_blank" rel="noopener">Terms</a>
+    </footer>
+  </div>
 <script src="/sign-in.js" defer></script>
 </body>
 </html>

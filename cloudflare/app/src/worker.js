@@ -8,8 +8,7 @@ export { OtpGate } from "./otp.js";
 // Files the sign-in page itself needs. Exact paths only; everything else needs a session.
 const PUBLIC_FILES = new Set([
   "/sign-in.css", "/sign-in.js", "/favicon.svg", "/favicon-32.png", "/apple-touch-icon.png",
-  "/fonts/arimo-latin-400-normal.woff2", "/fonts/arimo-latin-600-normal.woff2", "/fonts/arimo-latin-700-normal.woff2",
-  "/fonts/mukta-latin-400-normal.woff2", "/fonts/mukta-latin-500-normal.woff2", "/fonts/mukta-latin-600-normal.woff2",
+  "/fonts/arimo-latin-400-normal.woff2", "/fonts/arimo-latin-600-normal.woff2", "/fonts/mukta-latin-500-normal.woff2",
 ]);
 
 const wantsHtml = (request) =>
