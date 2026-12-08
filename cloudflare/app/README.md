@@ -3,10 +3,15 @@
 This is the Cloudflare Worker that serves https://app.kylohealth.ai. It replaces the Cloudflare Access gate (the
 Cloudflare-branded email page) with Kylo's own sign-in:
 
-1. The person picks a role and types a work email on `/sign-in`.
+1. The person picks a role and types a work email on `/sign-in`. The roles, one per line, are: Principal investigator
+   (`pi`), Sub-investigator (`sub_i`), Study coordinator (`coordinator`), Site director or manager (`site_manager`),
+   Sponsor (`sponsor`), CRO (`cro`) and Other (`other`, with a required free-text "Your role", at most 60 characters).
+   `/sign-in?role=<value>` preselects one; the old values `physician`, `coordinator` and `cro` still work (`physician`
+   preselects `pi`).
 2. If the email is on the invite list, Kylo emails a 6-digit code (valid 10 minutes). The page answers the same way
    whether or not the email is invited, so nobody can use it to find out who is invited.
-3. The person types the code. The Worker sets a signed session cookie (12 hours) and opens the demo at `/?role=<role>`.
+3. The person types the code. The Worker sets a signed session cookie (12 hours) and opens the demo at `/?role=<role>`. The demo only understands `physician`, `coordinator` and `cro`, so the Worker maps:
+   `pi`, `sub_i` to `physician`; `coordinator`, `site_manager`, `other` to `coordinator`; `sponsor`, `cro` to `cro`.
 
 Everything in the demo is made-up data. No real people's emails belong in this repo: the invite list lives in
 Cloudflare (KV), not in git.
@@ -19,7 +24,7 @@ Cloudflare (KV), not in git.
 | `src/otp.js` | The Durable Object: code hash, 5 tries, send limits (3 per 15 minutes, 30 seconds apart). |
 | `src/session.js`, `src/crypto.js`, `src/http.js` | Signed cookie, HMAC helpers, security headers, request checks, log lines. |
 | `src/mail.js` | `sendCode(env, to, code)`: the only place that talks to the mail provider. |
-| `public/` | Static files: the sign-in page (`sign-in.html`, `.css`, `.js`, self-hosted fonts, favicons) and a **placeholder** `index.html`. |
+| `public/` | Static files: the sign-in page (`sign-in.html`, `.css`, `.js`, self-hosted fonts (Arimo 400/600/700, Mukta 400/500/600), favicons) and a **placeholder** `index.html`. |
 | `test/` | Vitest tests in the Workers runtime (`*.test.js`) and a Playwright browser run (`browser/run_browser.py`). |
 | `scripts/predeploy.mjs` | Stops a production deploy while `public/index.html` is still the placeholder. |
 
@@ -45,7 +50,7 @@ leave through the Email Sending binding.
 ## Test it
 
 ```
-npm test                              # 49 tests in the Workers runtime: gate, codes, limits, cookie, headers, logs
+npm test                              # 56 tests in the Workers runtime: gate, roles, codes, limits, cookie, headers, logs
 ```
 
 The browser run (screens, keyboard, 390 px width, console and CSP checks) needs the dev server running with its output
@@ -156,7 +161,7 @@ https://kylohealth.ai/signin.html: each role link now opens the Kylo sign-in wit
 - Codes are 6 digits from `crypto.getRandomValues` (no modulo bias), stored only as an HMAC-SHA-256 keyed with
   `SESSION_SECRET` and bound to the email. Single use, 10 minutes, 5 tries, then locked until a new code is sent.
 - The Durable Object is named by a keyed hash of the email, so storage never holds an address.
-- The cookie is `__Host-kylo_session`: signed payload `{sub, role, iat, exp}`, `Secure; HttpOnly; SameSite=Lax; Path=/`.
+- The cookie is `__Host-kylo_session`: signed payload `{sub, role, roleText?, iat, exp}` (`roleText` only for Other: untrusted text, control characters stripped, whitespace collapsed, 60 characters at most, never logged), `Secure; HttpOnly; SameSite=Lax; Path=/`.
   It is stateless, so a single session cannot be revoked before it expires (except by rotating the secret).
 - The role is whatever the person chose at sign-in; it is a demo view, not a permission. Anyone invited can pick any role.
 - Per-IP limit: 20 `/auth/start` and 20 `/auth/verify` calls a minute per Cloudflare location (Cloudflare's Rate Limiting

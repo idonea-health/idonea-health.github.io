@@ -41,7 +41,7 @@ with sync_playwright() as p:
         try: return pg.evaluate("window.__csp")
         except Exception: return []
     def to_code(pg, addr, role="coordinator"):
-        pg.locator(f"label.role-option:has(input[value={role}])").click()
+        pg.locator(f"label.role-bullet:has(input[value={role}])").click()
         pg.fill("#workEmail", addr); pg.click("#signInBtn")
         pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(250)
 
@@ -52,14 +52,31 @@ with sync_playwright() as p:
     check("role preselected from next", pg.locator("input[value=cro]").is_checked())
     ctx.close()
 
+    # --- ?role= preselect: new values, and the old ones still work
+    for q, want in [("pi", "pi"), ("sub_i", "sub_i"), ("coordinator", "coordinator"), ("site_manager", "site_manager"), ("sponsor", "sponsor"),
+                    ("cro", "cro"), ("other", "other"), ("physician", "pi"), ("hacker", None)]:
+        ctx, pg = newpage(1440, 900); pg.goto(B + "/sign-in?role=" + q)
+        got = pg.evaluate("document.querySelector('input[name=role]:checked')?.value ?? null")
+        check(f"?role={q} preselects {want}", got == want and pg.locator("#otherRoleWrap").is_visible() == (want == "other"), str(got)); ctx.close()
+    ctx, pg = newpage(1440, 900); pg.goto(B + "/sign-in")
+    vals = pg.evaluate("[...document.querySelectorAll('input[name=role]')].map(i=>i.value)")
+    check("seven roles in order, none chosen, Other field hidden", vals == ["pi", "sub_i", "coordinator", "site_manager", "sponsor", "cro", "other"] and pg.evaluate("!document.querySelector('input[name=role]:checked')") and not pg.locator("#otherRoleWrap").is_visible(), str(vals)); ctx.close()
+
     # --- screenshots + states, desktop and mobile
     for (w, h, tag) in [(1440, 900, "desktop"), (390, 844, "mobile")]:
         ctx, pg = newpage(w, h)
         pg.goto(B + "/sign-in?role=physician"); pg.wait_for_timeout(300)
-        check(f"[{tag}] role preset from ?role=", pg.locator("input[value=physician]").is_checked())
+        check(f"[{tag}] role preset from ?role=", pg.locator("input[value=pi]").is_checked())
+        check(f"[{tag}] preset role has no Other field showing", not pg.locator("#otherRoleWrap").is_visible())
         pg.screenshot(path=S + f"1-signin-{tag}.png"); check(f"[{tag}] sign-in no sideways scroll", no_hscroll(pg))
-        pg.click("#signInBtn"); pg.fill("#workEmail", "x"); pg.click("#signInBtn"); pg.wait_for_timeout(200)
+        pg.locator("label.role-bullet:has(input[value=other])").click(); pg.wait_for_timeout(150)
+        pg.screenshot(path=S + f"1a-other-{tag}.png")
+        pg.click("#signInBtn"); pg.wait_for_timeout(150)
+        check(f"[{tag}] Other without text asks for the role", pg.inner_text("#otherError") == "Tell us your role." and pg.evaluate("document.activeElement.id") == "otherRoleInput", pg.inner_text("#otherError"))
+        pg.fill("#workEmail", "x"); pg.click("#signInBtn"); pg.wait_for_timeout(200)
         pg.screenshot(path=S + f"1b-validation-{tag}.png")
+        pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.wait_for_timeout(100)
+        check(f"[{tag}] choosing another role hides Other and its error", not pg.locator("#otherRoleWrap").is_visible() and pg.inner_text("#otherError") == "")
         addr = email(); pg.fill("#workEmail", addr); pg.click("#signInBtn")
         pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(300)
         pg.screenshot(path=S + f"2-code-{tag}.png"); check(f"[{tag}] code state no sideways scroll", no_hscroll(pg))
@@ -104,7 +121,7 @@ with sync_playwright() as p:
         pg.fill("#workEmail", ""); addr2 = email(); pg.fill("#workEmail", addr2); pg.click("#signInBtn")
         pg.wait_for_selector("#state-code:not([hidden])"); pg.locator("#otp-1").focus()
         type_code(pg, latest_code(addr2)); pg.wait_for_url(B + "/?role=physician", timeout=8000)
-        check(f"[{tag}] signed in lands on /?role=physician", pg.url == B + "/?role=physician" and "demo placeholder" in pg.inner_text("body"), pg.url)
+        check(f"[{tag}] signed in lands on /?role=physician (role pi)", pg.url == B + "/?role=physician" and "demo placeholder" in pg.inner_text("body"), pg.url)
         pg.screenshot(path=S + f"4-signed-in-{tag}.png")
         ck = [c for c in ctx.cookies() if c["name"] == "__Host-kylo_session"]
         check(f"[{tag}] session cookie flags", ck and ck[0]["httpOnly"] and ck[0]["secure"] and ck[0]["sameSite"] == "Lax" and ck[0]["path"] == "/" and ck[0]["domain"] == "localhost", str(ck))
@@ -116,12 +133,19 @@ with sync_playwright() as p:
 
     time.sleep(62)  # the per-IP limiter (20 verifies a minute) is real in wrangler dev
     # --- every role lands behind the gate with its role
-    for role in ["physician", "coordinator", "cro"]:
+    DEMO = {"pi": "physician", "sub_i": "physician", "coordinator": "coordinator", "site_manager": "coordinator", "sponsor": "cro", "cro": "cro", "other": "coordinator"}
+    for i, role in enumerate(DEMO):
+        if i == 4: time.sleep(62)  # keep under the per-IP verify limit
         ctx, pg = newpage(1440, 900)
         pg.goto(B + f"/sign-in?role={role}"); addr = email()
+        if role == "other": pg.fill("#otherRoleInput", "  Regulatory   specialist  ")
         pg.fill("#workEmail", addr); pg.click("#signInBtn"); pg.wait_for_selector("#state-code:not([hidden])")
-        pg.locator("#otp-1").focus(); type_code(pg, latest_code(addr)); pg.wait_for_url(B + f"/?role={role}", timeout=8000)
-        check(f"happy path {role}", "demo placeholder" in pg.inner_text("body"), pg.url)
+        pg.locator("#otp-1").focus(); type_code(pg, latest_code(addr)); pg.wait_for_url(B + f"/?role={DEMO[role]}", timeout=8000)
+        check(f"happy path {role} lands as {DEMO[role]}", "demo placeholder" in pg.inner_text("body"), pg.url)
+        import base64, json
+        ck = [c for c in ctx.cookies() if c["name"] == "__Host-kylo_session"][0]["value"].split(".")[0]
+        payload = json.loads(base64.urlsafe_b64decode(ck + "=" * (-len(ck) % 4)))
+        check(f"session keeps role {role}" + (" and the cleaned text" if role == "other" else ""), payload["role"] == role and payload.get("roleText") == ("Regulatory specialist" if role == "other" else None), str(payload))
         # direct asset request is served only because we have a session
         r = ctx.request.get(B + "/index.html", max_redirects=0); check(f"{role}: session can fetch assets", r.status in (200, 307, 308))
         ctx.close()
@@ -131,7 +155,7 @@ with sync_playwright() as p:
     # --- deep link keeps its path through sign-in
     ctx, pg = newpage(1440, 900)
     pg.goto(B + "/?x=1"); check("deep link carried in next", "next=%2F%3Fx%3D1" in pg.url, pg.url)
-    pg.locator("label.role-option:has(input[value=cro])").click(); addr = email(); pg.fill("#workEmail", addr); pg.click("#signInBtn")
+    pg.locator("label.role-bullet:has(input[value=cro])").click(); addr = email(); pg.fill("#workEmail", addr); pg.click("#signInBtn")
     pg.wait_for_selector("#state-code:not([hidden])"); pg.locator("#otp-1").focus(); type_code(pg, latest_code(addr)); pg.wait_for_url("**/?x=1&role=cro", timeout=8000)
     check("deep link lands on its path with role", pg.url == B + "/?x=1&role=cro", pg.url); ctx.close()
 
@@ -153,7 +177,7 @@ with sync_playwright() as p:
     check("keyboard reaches email", pg.evaluate("document.activeElement.id") == "workEmail", pg.evaluate("document.activeElement.id"))
     type_code(pg, addr); pg.keyboard.press("Enter"); pg.wait_for_selector("#state-code:not([hidden])")
     check("focus lands on first code box", pg.evaluate("document.activeElement.id") == "otp-1")
-    pg.screenshot(path=S + "5-keyboard-focus-desktop.png")
+    pg.wait_for_timeout(300); pg.screenshot(path=S + "5-keyboard-focus-desktop.png")
     type_code(pg, latest_code(addr)); pg.wait_for_url(re.compile(r".*/\?role=(physician|coordinator|cro)$"), timeout=8000)
     check("keyboard-only sign-in lands behind the gate with the arrow-chosen role", "demo placeholder" in pg.inner_text("body"), pg.url); ctx.close()
 

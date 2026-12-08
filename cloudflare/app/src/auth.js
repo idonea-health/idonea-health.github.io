@@ -2,7 +2,7 @@
 import { json, rateLimited, redirect, sameOrigin, readJson, safeNext, logEvent, secure } from "./http.js";
 import { codeMac, gateName, randomCode } from "./otp.js";
 import { sendCode } from "./mail.js";
-import { ROLES, signSession, sessionCookie, clearCookie } from "./session.js";
+import { ROLES, cleanRoleText, demoRole, signSession, sessionCookie, clearCookie } from "./session.js";
 
 const EMAIL_SHAPE = /^[^\s@<>()[\]\\,;:"'\u0000-\u001f]{1,64}@[^\s@<>()[\]\\,;:"'\u0000-\u001f]+\.[^\s@<>()[\]\\,;:"'\u0000-\u001f]{2,}$/;
 
@@ -39,14 +39,18 @@ export async function start(request, env, ctx) {
   if (g.error) return g.error;
   const email = normaliseEmail(g.data.email);
   if (!email) return json({ error: "email" }, 400);
-  if (!ROLES.includes(g.data.role)) return json({ error: "role" }, 400);
+  const role = g.data.role;
+  if (typeof role !== "string" || !ROLES.includes(role)) return json({ error: "role" }, 400);
+  // Free text only for "Other", and then it is required. It is never logged.
+  const roleText = role === "other" ? cleanRoleText(g.data.role_text) : "";
+  if (role === "other" && !roleText) return json({ error: "role_text" }, 400);
 
   const invited = await isInvited(env, email);
   // Generate and hash a code either way, so both paths do the same work.
   const code = randomCode();
   const mac = await codeMac(env.SESSION_SECRET, email, code);
   const gate = await gateFor(env, email);
-  const decision = await gate.start(g.data.role, invited ? mac : null);
+  const decision = await gate.start(role, roleText, invited ? mac : null);
   if (!decision.ok) { await logEvent("auth.start", "rate_limited", email); return rateLimited(decision.retryAfter); }
 
   await logEvent("auth.start", invited ? "sent" : "not_invited", email);
@@ -84,8 +88,8 @@ export async function verify(request, env) {
     const hours = Number(env.SESSION_HOURS) > 0 ? Number(env.SESSION_HOURS) : 12;
     const iat = Math.floor(Date.now() / 1000);
     const maxAge = Math.round(hours * 3600);
-    const token = await signSession(env.SESSION_SECRET, { sub: email, role: out.role, iat, exp: iat + maxAge });
-    return json({ ok: true, next: landingPath(g.data.next, out.role) }, 200, { "set-cookie": sessionCookie(token, maxAge) });
+    const token = await signSession(env.SESSION_SECRET, { sub: email, role: out.role, ...(out.roleText ? { roleText: out.roleText } : {}), iat, exp: iat + maxAge });
+    return json({ ok: true, next: landingPath(g.data.next, demoRole(out.role)) }, 200, { "set-cookie": sessionCookie(token, maxAge) });
   }
   if (out.result === "locked") return json({ error: "locked" }, 423);
   return json({ error: out.result }, 401); // "wrong" or "expired"

@@ -26,7 +26,7 @@ export class OtpGate extends DurableObject {
 
   // Decide whether a code may be sent. Counts the request whether or not the email is invited
   // (mac is null when it is not), so limits reveal nothing about who is invited.
-  start(role, mac) {
+  start(role, roleText, mac) {
     const kv = this.ctx.storage.kv;
     const now = this.now();
     const sends = (kv.get("sends") || []).filter((t) => now - t < WINDOW_MS);
@@ -37,7 +37,7 @@ export class OtpGate extends DurableObject {
     if (sends.length >= MAX_SENDS) return { ok: false, retryAfter: Math.ceil((sends[0] + WINDOW_MS - now) / 1000) };
     sends.push(now);
     kv.put("sends", sends);
-    if (mac) kv.put("code", { mac, role, exp: now + CODE_TTL_MS, attempts: 0 });
+    if (mac) kv.put("code", { mac, role, roleText, exp: now + CODE_TTL_MS, attempts: 0 });
     this.ctx.storage.setAlarm(Date.now() + WINDOW_MS + 60_000);
     return { ok: true };
   }
@@ -54,7 +54,7 @@ export class OtpGate extends DurableObject {
     if (rec.attempts >= MAX_ATTEMPTS) return { result: "locked" };
     if (safeEqual(rec.mac, mac)) {
       kv.delete("code");
-      return { result: "ok", role: rec.role };
+      return { result: "ok", role: rec.role, roleText: rec.roleText || "" };
     }
     rec.attempts += 1;
     kv.put("code", rec);

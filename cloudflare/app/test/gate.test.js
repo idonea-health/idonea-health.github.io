@@ -51,6 +51,20 @@ describe("gate without a session", () => {
     expect(page).not.toContain("Prototype");
     expect(page).not.toContain("notinvited");
   });
+  it("every font file the page uses is public, and the dropped Mukta 300 is not served", async () => {
+    const css = await (await call("/sign-in.css", { headers: HTML })).text();
+    const used = [...css.matchAll(/url\((\/fonts\/[^)]+)\)/g)].map((m) => m[1]);
+    expect(used.length).toBe(6);
+    for (const p of used) expect((await call(p, { headers: HTML })).status, p).toBe(200);
+    expect((await call("/fonts/mukta-latin-300-normal.woff2", { headers: HTML })).status).not.toBe(200);
+  });
+  it("the sign-in page offers the new roles in order, with Other and its field hidden until chosen", async () => {
+    const page = await (await call("/sign-in", { headers: HTML })).text();
+    const values = [...page.matchAll(/name="role" value="([^"]+)"/g)].map((m) => m[1]);
+    expect(values).toEqual(["pi", "sub_i", "coordinator", "site_manager", "sponsor", "cro", "other"]);
+    expect(page).not.toMatch(/\schecked[\s>=]/);
+    expect(page).toMatch(/id="otherRoleWrap"[^>]*\bhidden\b/);
+  });
   it("unknown /auth paths are 404 JSON, never assets", async () => {
     const r = await call("/auth/nope");
     expect(r.status).toBe(404);
@@ -128,7 +142,7 @@ describe("open redirects in next", () => {
       const e = makeEnv();
       const email = uniqueEmail();
       await invite(email);
-      await start(email, "physician", e);
+      await start(email, "pi", e);
       const r = await call("/auth/verify", { method: "POST", json: { email, code: codeFrom(e), next }, e });
       expect(r.status, next).toBe(200);
       const body = await r.json();

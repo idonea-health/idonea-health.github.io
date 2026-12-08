@@ -15,6 +15,10 @@
     var roleInputs = Array.prototype.slice.call(document.querySelectorAll('input[name="role"]'));
     var roleGroup = $('roleGroup');
     var roleError = $('roleError');
+    var roleOther = $('roleOther');
+    var otherWrap = $('otherRoleWrap');
+    var otherInput = $('otherRoleInput');
+    var otherError = $('otherError');
     var workEmail = $('workEmail');
     var emailError = $('emailError');
     var signInForm = $('signInForm');
@@ -38,6 +42,7 @@
     var sending = false;
     var nextUrl = new URLSearchParams(window.location.search).get('next') || '';
     var currentRole = '';
+    var currentRoleText = '';
     var current = 'signin';
 
     /* ── State switching ───────────────────────────────────────────── */
@@ -57,15 +62,19 @@
     }
 
     /* ── State 1: role + email ─────────────────────────────────────── */
-    function syncRoleStyles() {
-      roleInputs.forEach(function (input) {
-        input.closest('.role-option').classList.toggle('is-selected', input.checked);
-      });
+    var ROLE_VALUES = ['pi', 'sub_i', 'coordinator', 'site_manager', 'sponsor', 'cro', 'other'];
+    var LEGACY_ROLES = { physician: 'pi' };
+    var OTHER_MAX = 60;
+
+    function syncOther() {
+      var isOther = roleOther.checked;
+      otherWrap.hidden = !isOther;
+      if (!isOther) setOtherError('');
     }
 
     function setRole(value) {
       roleInputs.forEach(function (input) { input.checked = input.value === value; });
-      syncRoleStyles();
+      syncOther();
     }
 
     function presetRoleFromUrl() {
@@ -73,7 +82,8 @@
       if (!role && nextUrl) {
         try { role = new URL(nextUrl, window.location.origin).searchParams.get('role'); } catch (err) { role = null; }
       }
-      if (role && ['physician', 'coordinator', 'cro'].indexOf(role) !== -1) setRole(role);
+      if (role && Object.prototype.hasOwnProperty.call(LEGACY_ROLES, role)) role = LEGACY_ROLES[role];
+      if (role && ROLE_VALUES.indexOf(role) !== -1) setRole(role);
     }
 
     function setRoleError(msg) {
@@ -84,6 +94,18 @@
       } else {
         roleGroup.removeAttribute('aria-invalid');
         roleGroup.removeAttribute('aria-describedby');
+      }
+    }
+
+    function setOtherError(msg) {
+      otherError.textContent = msg || '';
+      otherInput.classList.toggle('is-error', !!msg);
+      if (msg) {
+        otherInput.setAttribute('aria-invalid', 'true');
+        otherInput.setAttribute('aria-describedby', 'otherError');
+      } else {
+        otherInput.removeAttribute('aria-invalid');
+        otherInput.removeAttribute('aria-describedby');
       }
     }
 
@@ -101,9 +123,14 @@
 
     roleInputs.forEach(function (input) {
       input.addEventListener('change', function () {
-        syncRoleStyles();
+        syncOther();
         setRoleError('');
+        if (roleOther.checked && document.activeElement === roleOther) otherInput.focus();
       });
+    });
+
+    otherInput.addEventListener('input', function () {
+      if (otherError.textContent) setOtherError('');
     });
 
     workEmail.addEventListener('input', function () {
@@ -113,6 +140,11 @@
     function selectedRole() {
       var picked = roleInputs.filter(function (i) { return i.checked; })[0];
       return picked ? picked.value : '';
+    }
+
+    // Trimmed, whitespace collapsed, at most 60 characters. The server cleans it again.
+    function otherText() {
+      return otherInput.value.replace(/\s+/g, ' ').trim().slice(0, OTHER_MAX);
     }
 
     function validEmail(value) {
@@ -134,6 +166,12 @@
       });
     }
 
+    function roleBody() {
+      var body = { email: currentEmail, role: currentRole };
+      if (currentRole === 'other') body.role_text = currentRoleText;
+      return body;
+    }
+
     function waitText(data) {
       var n = parseInt(data && data.retry_after, 10);
       return isFinite(n) && n > 0 ? n : 30;
@@ -146,10 +184,17 @@
       var firstInvalid = null;
 
       if (!selectedRole()) {
-        setRoleError('Choose how you work with trials.');
+        setRoleError('Choose your role.');
         firstInvalid = firstInvalid || roleInputs[0];
       } else {
         setRoleError('');
+      }
+
+      if (roleOther.checked && !otherText()) {
+        setOtherError('Tell us your role.');
+        firstInvalid = firstInvalid || otherInput;
+      } else {
+        setOtherError('');
       }
 
       if (!validEmail(email)) {
@@ -166,10 +211,11 @@
 
       currentEmail = email;
       currentRole = selectedRole();
+      currentRoleText = currentRole === 'other' ? otherText() : '';
       sending = true;
       signInBtn.disabled = true;
       signInBtn.textContent = 'Sending code…';
-      post('/auth/start', { email: currentEmail, role: currentRole }).then(function (r) {
+      post('/auth/start', roleBody()).then(function (r) {
         if (r.status === 200) {
           enterCodeState(30);
         } else if (r.status === 429) {
@@ -178,6 +224,12 @@
         } else if (r.status === 400 && r.data && r.data.error === 'email') {
           setEmailError('Enter your work email.');
           workEmail.focus();
+        } else if (r.status === 400 && r.data && r.data.error === 'role') {
+          show('signin', roleInputs[0]);
+          setRoleError('Choose your role.');
+        } else if (r.status === 400 && r.data && r.data.error === 'role_text') {
+          setOtherError('Tell us your role.');
+          otherInput.focus();
         } else {
           setEmailError(GENERIC_ERROR);
           workEmail.focus();
@@ -360,7 +412,7 @@
       if (resendBtn.disabled || sending) return;
       sending = true;
       resendBtn.disabled = true;
-      post('/auth/start', { email: currentEmail, role: currentRole }).then(function (r) {
+      post('/auth/start', roleBody()).then(function (r) {
         if (r.status === 200) {
           clearBoxes();
           setLocked(false);

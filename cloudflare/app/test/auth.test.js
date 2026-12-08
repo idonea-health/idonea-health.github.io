@@ -55,7 +55,7 @@ describe("POST /auth/start", () => {
   it("domain-wide invite key works", async () => {
     await invite("@clinic.example.org");
     const e = makeEnv();
-    await start("Dr.Who@Clinic.Example.org", "physician", e);
+    await start("Dr.Who@Clinic.Example.org", "pi", e);
     expect(e.sent.length).toBe(1);
     expect(e.sent[0].to).toBe("dr.who@clinic.example.org");
   });
@@ -75,6 +75,11 @@ describe("POST /auth/start", () => {
     const bad = [
       { email: "a@example.org", role: "admin" }, { email: "a@example.org" }, { email: "nope", role: "cro" },
       { email: "a@b", role: "cro" }, { email: "a b@example.org", role: "cro" }, { email: "a".repeat(250) + "@example.org", role: "cro" },
+      { email: 5, role: "cro" }, { email: "a@example.org", role: "physician" }, { email: "a@example.org", role: "PI" },
+      { email: "a@example.org", role: ["pi"] }, { email: "a@example.org", role: { x: 1 } }, { email: "a@example.org", role: "" },
+      { email: "a@example.org", role: "other" }, { email: "a@example.org", role: "other", role_text: "" },
+      { email: "a@example.org", role: "other", role_text: "  \t\n " }, { email: "a@example.org", role: "other", role_text: "\u0007\u200b" },
+      { email: "a@example.org", role: "other", role_text: 42 }, { email: "a@example.org", role: "other", role_text: ["x"] },
       { email: 5, role: "cro" }, { email: "a@example.org\r\nBcc: x@example.org", role: "cro" }, { email: "<a>@example.org", role: "cro" },
     ];
     for (const j of bad) {
@@ -82,6 +87,70 @@ describe("POST /auth/start", () => {
       expect(r.status, JSON.stringify(j).slice(0, 60)).toBe(400);
     }
     expect(e.sent.length).toBe(0);
+  });
+  it("accepts each role value and maps it to a role the demo understands", async () => {
+    const want = { pi: "physician", sub_i: "physician", coordinator: "coordinator", site_manager: "coordinator", sponsor: "cro", cro: "cro", other: "coordinator" };
+    for (const [role, demo] of Object.entries(want)) {
+      const e = makeEnv();
+      const a = uniqueEmail();
+      await invite(a);
+      const body = role === "other" ? { email: a, role, role_text: "Regulatory specialist" } : { email: a, role };
+      expect((await call("/auth/start", { method: "POST", json: body, e })).status, role).toBe(200);
+      const r = await verifyCall(a, codeFrom(e), e);
+      expect(r.status, role).toBe(200);
+      expect((await r.json()).next, role).toBe(`/?role=${demo}`);
+      const payload = await verifySession(SECRET, cookieValue(r));
+      expect(payload.role, role).toBe(role);
+      if (role === "other") expect(payload.roleText).toBe("Regulatory specialist");
+      else expect("roleText" in payload, role).toBe(false);
+    }
+  });
+  it("ignores role_text for every role except other", async () => {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    await invite(a);
+    await call("/auth/start", { method: "POST", json: { email: a, role: "sponsor", role_text: "sneaky" }, e });
+    const r = await verifyCall(a, codeFrom(e), e);
+    const payload = await verifySession(SECRET, cookieValue(r));
+    expect(payload.role).toBe("sponsor");
+    expect("roleText" in payload).toBe(false);
+  });
+  it("cleans the Other text: whitespace collapsed, control characters stripped, trimmed, capped at 60", async () => {
+    const cases = [
+      ["  Regulatory \t\n  specialist  ", "Regulatory specialist"],
+      ["Data\u0000 man\u0007ager\u007f", "Data manager"],
+      ["a\u200bb\u202ec\u2060d", "abcd"],
+      ["x".repeat(80), "x".repeat(60)],
+      ["y".repeat(59) + "  z", "y".repeat(59)],
+      ["<b>Nurse</b> & \"lead\"", "<b>Nurse</b> & \"lead\""],
+      ["\u{1F600}".repeat(70), "\u{1F600}".repeat(60)],
+    ];
+    for (const [typed, clean] of cases) {
+      const e = makeEnv();
+      const a = uniqueEmail();
+      await invite(a);
+      expect((await call("/auth/start", { method: "POST", json: { email: a, role: "other", role_text: typed }, e })).status).toBe(200);
+      const r = await verifyCall(a, codeFrom(e), e);
+      const payload = await verifySession(SECRET, cookieValue(r));
+      expect(payload.roleText, JSON.stringify(typed.slice(0, 30))).toBe(clean);
+      expect([...payload.roleText].length).toBeLessThanOrEqual(60);
+    }
+  });
+  it("never logs the Other text, the email or the code, on start or verify", async () => {
+    const e = makeEnv();
+    const a = uniqueEmail();
+    await invite(a);
+    const spy = vi.spyOn(console, "log");
+    await call("/auth/start", { method: "POST", json: { email: a, role: "other", role_text: "Zebra wrangler" }, e });
+    const code = codeFrom(e);
+    await verifyCall(a, code, e);
+    await verifyCall(a, "000000", e);
+    const all = spy.mock.calls.map((c) => c.join(" ")).join("\n");
+    spy.mockRestore();
+    expect(all).not.toContain("Zebra");
+    expect(all).not.toContain("wrangler");
+    expect(all).not.toContain(a);
+    expect(all).not.toContain(code);
   });
   it("rate limits per email: 30 s between sends, then 3 per 15 minutes, with retry_after", async () => {
     const e = makeEnv();
@@ -170,7 +239,7 @@ describe("POST /auth/verify", () => {
   const wrongOf = (c) => (c === "000000" ? "111111" : "000000");
 
   it("the right code works once, sets the session cookie, and cannot be replayed", async () => {
-    const { e, a, code } = await setup("physician");
+    const { e, a, code } = await setup("pi");
     const r = await verifyCall(a, code, e);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ok: true, next: "/?role=physician" });
@@ -207,6 +276,12 @@ describe("POST /auth/verify", () => {
     expect((await (await verifyCall(s.a, s.code, s.e, { next: "/?role=cro" })).json()).next).toBe("/?role=cro");
     s = await setup("coordinator");
     expect((await (await verifyCall(s.a, s.code, s.e, { next: "/r#frag" })).json()).next).toBe("/r?role=coordinator#frag");
+  });
+  it("a session signed before the role change (role physician) still verifies", async () => {
+    const { signSession } = await import("../src/session.js");
+    const now = Math.floor(Date.now() / 1000);
+    const token = await signSession(SECRET, { sub: "x@example.org", role: "physician", iat: now, exp: now + 600 });
+    expect((await verifySession(SECRET, token)).role).toBe("physician");
   });
   it("a wrong code says wrong; five wrong tries lock; the right code is then refused", async () => {
     const { e, a, code } = await setup();
