@@ -1,0 +1,51 @@
+{
+  // Kylo's own sign-in in front of the demo. Role + work email -> 6-digit emailed code -> signed session cookie.
+  // Nothing here is a secret. SESSION_SECRET is set with `npx wrangler secret put SESSION_SECRET` (see README.md).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kylo-app",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Deployer: attach app.kylohealth.ai as a Custom Domain in the dashboard (Workers > kylo-app > Settings > Domains),
+  // or uncomment this block. Do it only at go-live, after the Access application is removed (README.md, step 9).
+  // "routes": [{ "pattern": "app.kylohealth.ai", "custom_domain": true }],
+
+  // Static files. run_worker_first sends EVERY request through the Worker, so the gate cannot be bypassed.
+  // public/index.html is a placeholder; the real demo build is copied over it at deploy time and is never committed.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+
+  // One Durable Object per email address: code hash, attempts, send limits (SQLite storage).
+  "durable_objects": {
+    "bindings": [{ "name": "OTP", "class_name": "OtpGate" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OtpGate"] }],
+
+  // Invite list. A key equal to a lowercased email, or "@domain.tld" for a whole domain. Any value (use "1").
+  "kv_namespaces": [
+    { "binding": "INVITES", "id": "REPLACE_WITH_KV_NAMESPACE_ID_BEFORE_DEPLOY" }
+  ],
+
+  // Per-IP limit (Cloudflare allows period 10 or 60 seconds; limits apply per Cloudflare location).
+  "ratelimits": [
+    { "name": "IP_LIMIT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } }
+  ],
+
+  // Cloudflare Email Service (Email Sending). The sender domain must be onboarded first (README.md, step 4).
+  "send_email": [
+    { "name": "EMAIL", "allowed_sender_addresses": ["signin@kylohealth.ai"] }
+  ],
+
+  "vars": {
+    "MAIL_FROM": "Kylo <signin@kylohealth.ai>",
+    "SESSION_HOURS": "12"
+    // DEV_MAIL must NOT be set here. It exists only for local runs: `npm run dev` passes DEV_MAIL=log.
+  },
+
+  "observability": { "enabled": true }
+  // Secret (not committed): SESSION_SECRET, at least 32 random characters.
+}

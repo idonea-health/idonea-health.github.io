@@ -1,0 +1,177 @@
+# Browser run against `npm run dev` (DEV_MAIL=log, output saved to WRANGLER_LOG). Not part of `npm test`.
+#   cp .dev.vars.example .dev.vars; npx wrangler kv key put --binding INVITES --local "@example.org" 1
+#   npm run dev > /tmp/wrangler.log 2>&1 &     then:   python3 -I test/browser/run_browser.py
+# Needs Playwright for Python and a Chromium (CHROME=path). Takes about 4 minutes (waits out the real 30 s resend gap
+# and the per-IP limiter). Screenshots go to SHOTS (default /tmp/signin-shots/).
+import re, sys, time, itertools
+from playwright.sync_api import sync_playwright
+import os
+B = os.environ.get("BASE", "http://localhost:8787")
+S = os.environ.get("SHOTS", "/tmp/signin-shots/")
+LOG = os.environ.get("WRANGLER_LOG", "/tmp/wrangler.log")
+EXE = os.environ.get("CHROME", "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome")
+results, errors, csp = [], [], []
+n = itertools.count(1)
+def check(name, cond, info=""):
+    results.append((name, bool(cond))); print(("PASS" if cond else "FAIL"), name, info, flush=True)
+def email(): return f"user{int(time.time())}{next(n)}@example.org"
+def latest_code(addr, timeout=8):
+    end = time.time() + timeout
+    while time.time() < end:
+        txt = open(LOG, errors="ignore").read()
+        found = re.findall(r'DEV_MAIL \{"to":"%s","code":"(\d{6})"\}' % re.escape(addr), txt)
+        if found: return found[-1]
+        time.sleep(0.2)
+    raise RuntimeError("no code for " + addr)
+def code_count(addr): return len(re.findall(re.escape('"to":"%s"' % addr), open(LOG, errors="ignore").read()))
+def type_code(page, s):
+    for ch in s: page.keyboard.type(ch)
+def no_hscroll(page): return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+with sync_playwright() as p:
+    br = p.chromium.launch(executable_path=EXE, args=["--no-sandbox"])
+    def newpage(w, h):
+        ctx = br.new_context(viewport={"width": w, "height": h})
+        pg = ctx.new_page()
+        pg.add_init_script("window.__csp=[];document.addEventListener('securitypolicyviolation',e=>window.__csp.push(e.violatedDirective+' '+e.blockedURI));")
+        pg.on("console", lambda m: errors.append((w, m.text, m.location.get('url',''))) if m.type == "error" and not re.match(r"Failed to load resource: the server responded with a status of (401|423|429) ", m.text) and not (m.text == "Failed to load resource: net::ERR_FAILED" and m.location.get("url","").endswith("/auth/start")) else None)  # Chrome logs expected; the aborted /auth/start is the deliberate network-failure test; Chrome logs expected 4xx answers from /auth/*; they are the designed wrong-code, locked and rate-limit replies
+        pg.on("pageerror", lambda e: errors.append((w, "pageerror", str(e))))
+        return ctx, pg
+    def csp_hits(pg):
+        try: return pg.evaluate("window.__csp")
+        except Exception: return []
+    def to_code(pg, addr, role="coordinator"):
+        pg.locator(f"label.role-option:has(input[value={role}])").click()
+        pg.fill("#workEmail", addr); pg.click("#signInBtn")
+        pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(250)
+
+    # --- gate redirect + role preselected from next
+    ctx, pg = newpage(1440, 900)
+    pg.goto(B + "/?role=cro")
+    check("no session: redirected to sign-in with next", pg.url.startswith(B + "/sign-in?next="), pg.url)
+    check("role preselected from next", pg.locator("input[value=cro]").is_checked())
+    ctx.close()
+
+    # --- screenshots + states, desktop and mobile
+    for (w, h, tag) in [(1440, 900, "desktop"), (390, 844, "mobile")]:
+        ctx, pg = newpage(w, h)
+        pg.goto(B + "/sign-in?role=physician"); pg.wait_for_timeout(300)
+        check(f"[{tag}] role preset from ?role=", pg.locator("input[value=physician]").is_checked())
+        pg.screenshot(path=S + f"1-signin-{tag}.png"); check(f"[{tag}] sign-in no sideways scroll", no_hscroll(pg))
+        pg.click("#signInBtn"); pg.fill("#workEmail", "x"); pg.click("#signInBtn"); pg.wait_for_timeout(200)
+        pg.screenshot(path=S + f"1b-validation-{tag}.png")
+        addr = email(); pg.fill("#workEmail", addr); pg.click("#signInBtn")
+        pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(300)
+        pg.screenshot(path=S + f"2-code-{tag}.png"); check(f"[{tag}] code state no sideways scroll", no_hscroll(pg))
+        txt = pg.inner_text("#state-code")
+        check(f"[{tag}] code copy", f"If {addr} is on the invite list, we sent it a 6-digit code. It expires in 10 minutes." in txt and "No code after a minute? Access is by invitation." in txt and "Book a demo" in txt)
+        check(f"[{tag}] countdown shown", re.search(r"Send a new code in 0:\d\d", pg.inner_text("#resendCodeBtn")) is not None, pg.inner_text("#resendCodeBtn"))
+        type_code(pg, "12"); pg.screenshot(path=S + f"2a-partial-{tag}.png")
+        for i in (1, 2): pg.locator(f"#otp-{i}").fill("")
+        pg.locator("#otp-1").focus()
+        real = latest_code(addr); wrong = "000000" if real != "000000" else "111111"
+        type_code(pg, wrong); pg.wait_for_selector("#otpError:not(:empty)"); pg.wait_for_timeout(500)
+        check(f"[{tag}] wrong code message", "didn’t match" in pg.inner_text("#otpError"), pg.inner_text("#otpError"))
+        pg.screenshot(path=S + f"2b-wrong-{tag}.png")
+        for _ in range(4):
+            pg.locator("#otp-1").focus(); type_code(pg, wrong); pg.wait_for_timeout(500)
+        check(f"[{tag}] locked after 5", "Too many tries" in pg.inner_text("#otpError") and pg.locator("#otp-1").is_disabled(), pg.inner_text("#otpError"))
+        pg.screenshot(path=S + f"2c-locked-{tag}.png")
+        # locked: the right code is refused too, so a new code is needed (server check)
+        r = pg.evaluate("""async (a)=>{const r=await fetch('/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:a,code:'%s'})});return [r.status,(await r.json()).error]}""" % real, addr)
+        check(f"[{tag}] right code still refused after lockout", r == [423, "locked"], str(r))
+        pg.click("#differentEmailBtn"); pg.wait_for_timeout(200)
+        check(f"[{tag}] use a different email returns to the form", pg.locator("#state-signin").is_visible() and pg.evaluate("document.activeElement.id") == "workEmail")
+        pg.screenshot(path=S + f"3-different-email-{tag}.png")
+        # resend too soon (same email within 30s) -> 429 text on the form
+        pg.fill("#workEmail", addr); pg.click("#signInBtn"); pg.wait_for_timeout(600)
+        check(f"[{tag}] 429 shows the wait", re.search(r"Try again in \d+ seconds", pg.inner_text("#emailError")) is not None, pg.inner_text("#emailError"))
+        pg.screenshot(path=S + f"3b-rate-limited-{tag}.png")
+        # uninvited domain looks identical
+        pg.fill("#workEmail", f"nobody{int(time.time())}@notinvited.test"); pg.click("#signInBtn")
+        pg.wait_for_selector("#state-code:not([hidden])")
+        check(f"[{tag}] uninvited email gets the same code screen", "is on the invite list, we sent it" in pg.inner_text("#state-code"))
+        type_code(pg, "123456"); pg.wait_for_selector("#otpError:not(:empty)")
+        check(f"[{tag}] uninvited code is refused plainly", "didn’t match or has expired" in pg.inner_text("#otpError"), pg.inner_text("#otpError"))
+        pg.screenshot(path=S + f"2d-expired-{tag}.png")
+        # network failure
+        pg.click("#differentEmailBtn"); pg.route("**/auth/start", lambda r: r.abort())
+        pg.fill("#workEmail", email()); pg.click("#signInBtn"); pg.wait_for_timeout(500)
+        check(f"[{tag}] network failure message", "Something went wrong. Try again." in pg.inner_text("#emailError"), pg.inner_text("#emailError"))
+        pg.screenshot(path=S + f"3c-network-error-{tag}.png")
+        pg.unroute("**/auth/start")
+        # happy path (mouse)
+        pg.fill("#workEmail", ""); addr2 = email(); pg.fill("#workEmail", addr2); pg.click("#signInBtn")
+        pg.wait_for_selector("#state-code:not([hidden])"); pg.locator("#otp-1").focus()
+        type_code(pg, latest_code(addr2)); pg.wait_for_url(B + "/?role=physician", timeout=8000)
+        check(f"[{tag}] signed in lands on /?role=physician", pg.url == B + "/?role=physician" and "demo placeholder" in pg.inner_text("body"), pg.url)
+        pg.screenshot(path=S + f"4-signed-in-{tag}.png")
+        ck = [c for c in ctx.cookies() if c["name"] == "__Host-kylo_session"]
+        check(f"[{tag}] session cookie flags", ck and ck[0]["httpOnly"] and ck[0]["secure"] and ck[0]["sameSite"] == "Lax" and ck[0]["path"] == "/" and ck[0]["domain"] == "localhost", str(ck))
+        pg.goto(B + "/sign-in"); check(f"[{tag}] signed-in /sign-in goes to /", pg.url == B + "/")
+        pg.goto(B + "/auth/sign-out"); check(f"[{tag}] sign-out lands on /sign-in", pg.url.startswith(B + "/sign-in"))
+        pg.goto(B + "/"); check(f"[{tag}] after sign-out the demo is gated", "/sign-in" in pg.url)
+        check(f"[{tag}] no CSP violations", csp_hits(pg) == [], str(csp_hits(pg)))
+        ctx.close()
+
+    time.sleep(62)  # the per-IP limiter (20 verifies a minute) is real in wrangler dev
+    # --- every role lands behind the gate with its role
+    for role in ["physician", "coordinator", "cro"]:
+        ctx, pg = newpage(1440, 900)
+        pg.goto(B + f"/sign-in?role={role}"); addr = email()
+        pg.fill("#workEmail", addr); pg.click("#signInBtn"); pg.wait_for_selector("#state-code:not([hidden])")
+        pg.locator("#otp-1").focus(); type_code(pg, latest_code(addr)); pg.wait_for_url(B + f"/?role={role}", timeout=8000)
+        check(f"happy path {role}", "demo placeholder" in pg.inner_text("body"), pg.url)
+        # direct asset request is served only because we have a session
+        r = ctx.request.get(B + "/index.html", max_redirects=0); check(f"{role}: session can fetch assets", r.status in (200, 307, 308))
+        ctx.close()
+        ctx2 = br.new_context(); r = ctx2.request.get(B + "/index.html", max_redirects=0, headers={"accept": "text/html"})
+        check(f"{role}: no cookie, /index.html blocked", r.status == 302 and "demo placeholder" not in r.text()); ctx2.close()
+
+    # --- deep link keeps its path through sign-in
+    ctx, pg = newpage(1440, 900)
+    pg.goto(B + "/?x=1"); check("deep link carried in next", "next=%2F%3Fx%3D1" in pg.url, pg.url)
+    pg.locator("label.role-option:has(input[value=cro])").click(); addr = email(); pg.fill("#workEmail", addr); pg.click("#signInBtn")
+    pg.wait_for_selector("#state-code:not([hidden])"); pg.locator("#otp-1").focus(); type_code(pg, latest_code(addr)); pg.wait_for_url("**/?x=1&role=cro", timeout=8000)
+    check("deep link lands on its path with role", pg.url == B + "/?x=1&role=cro", pg.url); ctx.close()
+
+    # --- open redirect via next
+    ctx, pg = newpage(1440, 900)
+    pg.goto(B + "/sign-in?next=//evil.example/x&role=cro"); addr = email(); pg.fill("#workEmail", addr); pg.click("#signInBtn")
+    pg.wait_for_selector("#state-code:not([hidden])"); pg.locator("#otp-1").focus(); type_code(pg, latest_code(addr)); pg.wait_for_url(B + "/?role=cro", timeout=8000)
+    check("open redirect via next ignored", pg.url == B + "/?role=cro", pg.url); ctx.close()
+
+    # --- keyboard only
+    ctx, pg = newpage(1440, 900)
+    pg.goto(B + "/sign-in"); addr = email()
+    pg.keyboard.press("Tab"); pg.keyboard.press("Tab")  # brand link, demo link
+    for _ in range(3):
+        if pg.evaluate("document.activeElement.name") == "role": break
+        pg.keyboard.press("Tab")
+    check("keyboard reaches role radios", pg.evaluate("document.activeElement.name") == "role")
+    pg.keyboard.press("ArrowDown"); pg.keyboard.press("Tab")
+    check("keyboard reaches email", pg.evaluate("document.activeElement.id") == "workEmail", pg.evaluate("document.activeElement.id"))
+    type_code(pg, addr); pg.keyboard.press("Enter"); pg.wait_for_selector("#state-code:not([hidden])")
+    check("focus lands on first code box", pg.evaluate("document.activeElement.id") == "otp-1")
+    pg.screenshot(path=S + "5-keyboard-focus-desktop.png")
+    type_code(pg, latest_code(addr)); pg.wait_for_url(re.compile(r".*/\?role=(physician|coordinator|cro)$"), timeout=8000)
+    check("keyboard-only sign-in lands behind the gate with the arrow-chosen role", "demo placeholder" in pg.inner_text("body"), pg.url); ctx.close()
+
+    # --- resend countdown (real 31 s) then a fresh code works
+    ctx, pg = newpage(390, 844)
+    pg.goto(B + "/sign-in"); addr = email(); to_code(pg, addr, "cro")
+    first = latest_code(addr)
+    pg.wait_for_timeout(2200)
+    check("countdown ticks down", re.search(r"0:(2\d)", pg.inner_text("#resendCodeBtn")) is not None, pg.inner_text("#resendCodeBtn"))
+    pg.wait_for_selector("#resendCodeBtn:not([disabled])", timeout=40000)
+    pg.screenshot(path=S + "2e-resend-ready-mobile.png")
+    pg.click("#resendCodeBtn"); pg.wait_for_selector("#otpFeedback:not(:empty)")
+    check("resend: new code mail sent and countdown restarts", code_count(addr) == 2 and pg.locator("#resendCodeBtn").is_disabled())
+    pg.locator("#otp-1").focus(); type_code(pg, latest_code(addr)); pg.wait_for_url(B + "/?role=cro", timeout=8000)
+    check("resend: new code signs in", True); ctx.close()
+
+    br.close()
+check("0 console errors", not errors, str(errors[:5]))
+fails = [r for r in results if not r[1]]
+print(f"\n{len(results)-len(fails)} passed, {len(fails)} failed")
+sys.exit(1 if fails else 0)
