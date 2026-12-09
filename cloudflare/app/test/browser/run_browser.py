@@ -237,6 +237,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(2200)
     check("countdown ticks down", re.search(r"0:(2\d)", pg.inner_text("#resendCodeBtn")) is not None, pg.inner_text("#resendCodeBtn"))
     pg.wait_for_selector("#resendCodeBtn:not([disabled])", timeout=40000)
+    check("resend ready: accessible name is plain 'Send a new code'", pg.get_by_role("button", name="Send a new code", exact=True).count() == 1 and pg.get_attribute("#resendCodeBtn", "aria-label") is None)
     shot(pg, "2e-resend-ready-mobile.png")
     pg.click("#resendCodeBtn"); pg.wait_for_selector("#otpFeedback:not(:empty)")
     check("resend: new code mail sent and countdown restarts", code_count(addr) == 2 and pg.locator("#resendCodeBtn").is_disabled())
@@ -342,21 +343,32 @@ with sync_playwright() as p:
     # countdown: stable accessible name, nothing announced, digits roll, label does not shift
     ctx, pg = newpage(390, 844); pg.route("**/auth/start", STUB_START); pg.goto(B + "/sign-in"); pg.wait_for_timeout(300)
     to_code_stub(pg, "cro")
-    names, widths, live, rolled = [], [], [], False
+    names, widths, live, rolled, labels = [], [], [], False, []
     for i in range(6):
-        names.append(pg.get_by_role("button", name="Send a new code", exact=True).count())
+        names.append(pg.get_by_role("button", name=re.compile(r"^Send a new code in about \d+ seconds$")).count())
+        labels.append(pg.get_attribute("#resendCodeBtn", "aria-label"))
         widths.append(pg.evaluate("Math.round(document.querySelector('#resendCodeBtn .rl').getBoundingClientRect().width*10)"))
         live.append(pg.evaluate("[...document.querySelectorAll('[aria-live],[role=alert]')].filter(e=>!e.closest('[hidden]')).map(e=>e.textContent).join('|')"))
         pg.wait_for_timeout(430)
     try:
         pg.wait_for_function("document.getElementById('resendCodeBtn').getAnimations({subtree:true}).some(a=>a.effect.pseudoElement==='::before')", timeout=2500, polling="raf"); rolled = True
     except Exception: rolled = False
-    check("countdown: accessible name stays exactly 'Send a new code' (the button, found by role and name, on every sample)", all(n == 1 for n in names), str(names))
+    check("countdown: accessible name contains the visible words and 'in about 30 seconds' at the start, found by role and name on every sample", all(n == 1 for n in names) and labels[0] == "Send a new code in about 30 seconds" and "Send a new code" in labels[0], str(names) + str(labels))
+    check("countdown: the name is set once (same on every sample, no per-second change)", len(set(labels)) == 1, str(set(labels)))
+    check("countdown: the name is not in a live region", pg.evaluate("!document.getElementById('resendCodeBtn').closest('[aria-live],[role=status],[role=alert]') && !document.getElementById('resendCodeBtn').querySelector('[aria-live],[role=status],[role=alert]')"))
     check("countdown: the digits are aria-hidden", pg.evaluate("!!document.querySelector('#resendCodeBtn .cd').closest('[aria-hidden=true]')"))
     check("countdown: nothing announced (live regions and alerts stay empty)", all(x.strip('|') == '' for x in live), str(set(live)))
     check("countdown: label width does not change while it ticks", len(set(widths)) == 1, str(set(widths)))
     check("countdown: seconds roll (ghost and new digit animate)", rolled)
     check("countdown: visible text still reads Send a new code in 0:NN", re.fullmatch(r"Send a new code in 0:\d\d", pg.inner_text("#resendCodeBtn")) is not None, repr(pg.inner_text("#resendCodeBtn")))
+    ctx.close()
+
+    # older Safari: the reduced-motion query has addListener only; the page must use it and not throw
+    ctx, pg = newpage(390, 844); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("""(()=>{const mm=window.matchMedia.bind(window);window.__al=0;window.matchMedia=q=>{const m=mm(q);if(/prefers-reduced-motion/.test(q)){return {matches:m.matches,media:m.media,addListener:()=>{window.__al++},removeListener(){}}}return m}})()""")
+    pg.goto(B + "/sign-in"); pg.wait_for_timeout(300)
+    check("reduced-motion listener falls back to addListener (no throw)", pg.evaluate("window.__al") >= 1 and not errs, str(errs))
     ctx.close()
 
     # reduced motion: no movement anywhere

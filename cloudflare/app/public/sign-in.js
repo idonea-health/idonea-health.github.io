@@ -39,6 +39,7 @@
     var locked = false;
     var checking = false;
     var countdownTimer = null;
+    var RESEND_WAIT = 30; /* seconds between codes: the countdown, its spoken name and the fallback all use this */
     var sending = false;
     var nextUrl = new URLSearchParams(window.location.search).get('next') || '';
     var currentRole = '';
@@ -62,10 +63,12 @@
       a.addEventListener('cancel', done);
       return a;
     }
-    if (motionQuery && motionQuery.addEventListener) {
-      motionQuery.addEventListener('change', function () {
-        if (reduced()) running.slice().forEach(function (a) { try { a.finish(); } catch (err) { /* already over */ } });
-      });
+    function onMotionChange() {
+      if (reduced()) running.slice().forEach(function (a) { try { a.finish(); } catch (err) { /* already over */ } });
+    }
+    if (motionQuery) {
+      if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+      else if (motionQuery.addListener) motionQuery.addListener(onMotionChange); /* older Safari */
     }
     function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
     function shiftOf(el) {
@@ -432,7 +435,7 @@
 
     function waitText(data) {
       var n = parseInt(data && data.retry_after, 10);
-      return isFinite(n) && n > 0 ? n : 30;
+      return isFinite(n) && n > 0 ? n : RESEND_WAIT;
     }
 
     signInForm.addEventListener('submit', function (e) {
@@ -475,7 +478,7 @@
       setLabel(signInBtn, 'Sending code…');
       post('/auth/start', roleBody()).then(function (r) {
         if (r.status === 200) {
-          enterCodeState(30);
+          enterCodeState(RESEND_WAIT);
         } else if (r.status === 503) {
           setEmailError(UNAVAILABLE_ERROR);
           workEmail.focus();
@@ -541,8 +544,9 @@
     }
 
     /* The countdown: the label and its seconds. The digits are drawn in fixed-width boxes and roll (old one up
-       and out, new one in); they are hidden from screen readers, so the button keeps one steady name,
-       "Send a new code", and nothing is announced each second. */
+       and out, new one in); they are hidden from screen readers. The button's name is set twice only: once
+       when the countdown starts ("Send a new code in about 30 seconds", so it contains the words on screen) and
+       once when it ends ("Send a new code"). It is a name, not a live region, so nothing is announced each second. */
     var digitBoxes = null;
     function clock(left) {
       return Math.floor(left / 60) + ':' + (left % 60 < 10 ? '0' : '') + (left % 60);
@@ -567,6 +571,7 @@
       clearInterval(countdownTimer);
       var left = seconds;
       digitBoxes = null;
+      resendBtn.setAttribute('aria-label', 'Send a new code in about ' + seconds + ' seconds');
       function paint() {
         if (left > 0) {
           resendBtn.disabled = true;
@@ -575,6 +580,7 @@
           clearInterval(countdownTimer);
           resendBtn.disabled = false;
           digitBoxes = null;
+          resendBtn.removeAttribute('aria-label');
           resendBtn.textContent = 'Send a new code';
         }
       }
@@ -707,7 +713,7 @@
           clearBoxes();
           setLocked(false);
           setOtpError('');
-          startCountdown(30);
+          startCountdown(RESEND_WAIT);
           otpInputs[0].focus();
           otpFeedback.textContent = '';
           setTimeout(function () { otpFeedback.textContent = 'A new code is on its way.'; }, 50);
