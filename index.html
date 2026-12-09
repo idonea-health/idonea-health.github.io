@@ -20,7 +20,7 @@
   --w:1180px; --pad:clamp(20px,4vw,48px); --ease:cubic-bezier(.2,.8,.2,1);
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
+html{scroll-padding-top:61px;scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
 body{font-family:'Mukta',sans-serif;background:var(--paper);color:var(--ink);font-size:18px;line-height:1.5;overflow-x:hidden}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--ochre);outline-offset:3px}
@@ -182,7 +182,7 @@ h2{font-weight:300;font-size:clamp(30px,4vw,52px);line-height:1.06;letter-spacin
 .close p{font-weight:300;font-size:clamp(26px,3.4vw,44px);line-height:1.18;letter-spacing:-.02em;max-width:20ch}
 .close .hero-cta{margin:0}
 .copy-slot{position:relative;flex:none;height:40px}
-.btn.copy{position:absolute;left:0;top:0;padding:0 14px;font-size:15px;justify-content:flex-start;overflow:hidden;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s,border-color .15s,transform .1s ease-out,width .24s var(--ease)}
+.btn.copy{position:absolute;right:0;top:0;padding:0 14px;font-size:15px;justify-content:flex-start;overflow:hidden;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s,border-color .15s,transform .1s ease-out,width .24s var(--ease)}
 .copy .cl{display:inline-block}
 footer{border-top:1px solid var(--line);padding:22px 0 30px;font-size:15px;color:var(--stone)}
 footer .wrap{display:flex;gap:24px;flex-wrap:wrap}
@@ -507,16 +507,19 @@ footer a{text-decoration:none;transition:color .15s,opacity .1s ease-out}footer 
     clip.appendChild(pn); panel.appendChild(clip); nav.appendChild(panel);
     var open = false;
     function setMenu(o, refocus){
-      open = o; mbtn.setAttribute('aria-expanded', o ? 'true' : 'false'); mbtn.setAttribute('aria-label', o ? 'Close menu' : 'Menu');
+      open = o; mbtn.setAttribute('aria-expanded', o ? 'true' : 'false');
       panel.classList.toggle('open', o);
       if (!o && refocus) mbtn.focus({ preventScroll: true });
     }
     mbtn.addEventListener('click', function(){ setMenu(!open, false); });
-    pn.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('a')){ setMenu(false, false); setTimeout(function(){ mbtn.focus({ preventScroll: true }); }, 0); } });
+    pn.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('a')) setMenu(false, false); });
     document.addEventListener('keydown', function(e){ if (open && (e.key === 'Escape' || e.key === 'Esc')) setMenu(false, true); });
     document.addEventListener('pointerdown', function(e){
       if (!open || panel.contains(e.target) || mbtn.contains(e.target)) return;
-      setMenu(false, panel.contains(document.activeElement));
+      var had = panel.contains(document.activeElement);
+      setMenu(false, false);
+      /* the click's own mousedown takes focus after this handler, so put it back on the button afterwards, unless it landed on something real */
+      if (had) setTimeout(function(){ var f = document.activeElement; if (!f || f === document.body || panel.contains(f)) mbtn.focus({ preventScroll: true }); }, 0);
     });
     listen(narrowMq, function(){ if (!narrowMq.matches && open) setMenu(false, false); });
 
@@ -547,8 +550,10 @@ footer a{text-decoration:none;transition:color .15s,opacity .1s ease-out}footer 
       }
       if (!hits.length) return -1;
       if (hits.length === 1) return hits[0].i;
-      /* sites and sponsors sit side by side: the upper half of the row is "sites", the lower half "sponsors" */
-      return (LINE - hits[0].r.top) / hits[0].r.height < .5 ? hits[0].i : hits[hits.length - 1].i;
+      /* sites and sponsors sit side by side (tops within a few px): keep whichever was current, else "sites"; a click moves to "sponsors" (the lock above) */
+      var a = hits[0], b = hits[hits.length - 1];
+      if (Math.abs(a.r.top - b.r.top) <= 4) return (curS === a.i || curS === b.i) ? curS : a.i;
+      return b.i; /* stacked: the one whose top passed the line last */
     }
     var spyRaf = 0;
     function spyNow(){ spyRaf = 0; setSpy(currentSection()); }
@@ -563,6 +568,7 @@ footer a{text-decoration:none;transition:color .15s,opacity .1s ease-out}footer 
     window.addEventListener('keydown', function(e){ if (/^(Arrow|Page|Home|End| )/.test(e.key)) unlock(); });
     window.addEventListener('scroll', spySched, { passive: true });
     window.addEventListener('resize', function(){ if (curS >= 0) place(curS, true); spySched(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if (curS >= 0) place(curS, true); });
     if ('IntersectionObserver' in window){
       var spyIo = new IntersectionObserver(spySched, { threshold: [0, .25, .5, .75, 1] });
       targets.forEach(function(el){ if (el) spyIo.observe(el); });
@@ -581,10 +587,17 @@ footer a{text-decoration:none;transition:color .15s,opacity .1s ease-out}footer 
     function pointerTick(){
       pRaf = 0;
       var active = havePtr && fineMq.matches && !mq.matches;
-      mags.forEach(function(b){
-        var tx = 0, ty = 0;
-        if (active && !kbd(b)){
-          var r = b.getBoundingClientRect(), L = r.left - b._ox, T = r.top - b._oy, R = r.right - b._ox, B = r.bottom - b._oy;
+      /* reads first: each button's resting box (its box minus the offset it has right now, in flight or not), then the spotlight box */
+      var homes = mags.map(function(b){
+        if (!active || kbd(b)) return null;
+        var r = b.getBoundingClientRect(), cur = getComputedStyle(b).translate, p = cur && cur !== 'none' ? cur.split(' ') : [], cx = parseFloat(p[0]) || 0, cy = parseFloat(p[1]) || 0;
+        return { L: r.left - cx, T: r.top - cy, R: r.right - cx, B: r.bottom - cy };
+      });
+      var sr = sec ? sec.getBoundingClientRect() : null;
+      mags.forEach(function(b, bi){
+        var tx = 0, ty = 0, h = homes[bi];
+        if (h){
+          var L = h.L, T = h.T, R = h.R, B = h.B;
           var dx = Math.max(L - px, 0, px - R), dy = Math.max(T - py, 0, py - B), d = Math.sqrt(dx * dx + dy * dy);
           if (d < 80){
             var s = 1 - d / 80;
@@ -597,7 +610,7 @@ footer a{text-decoration:none;transition:color .15s,opacity .1s ease-out}footer 
         b.style.setProperty('--lx', (tx / 2).toFixed(2) + 'px'); b.style.setProperty('--ly', (ty / 2).toFixed(2) + 'px');
       });
       if (sec){
-        var sr = sec.getBoundingClientRect(), inside = active && px >= sr.left && px <= sr.right && py >= sr.top && py <= sr.bottom;
+        var inside = active && px >= sr.left && px <= sr.right && py >= sr.top && py <= sr.bottom;
         sec.classList.toggle('lit', inside);
         if (inside){ sec.style.setProperty('--sx', (px - sr.left).toFixed(0) + 'px'); sec.style.setProperty('--sy', (py - sr.top).toFixed(0) + 'px'); }
       }
@@ -625,21 +638,31 @@ footer a{text-decoration:none;transition:color .15s,opacity .1s ease-out}footer 
       slot.appendChild(cb); slot.appendChild(live); mail.parentNode.appendChild(slot);
       var copied = false, timer = 0, copyW = 0;
       function wOf(text){ var prev = cl.textContent; cl.textContent = text; var w = cl.offsetWidth + 30; cl.textContent = prev; return w; }
-      function fit(){ copyW = wOf('Copy'); slot.style.width = copyW + 'px'; if (!copied) cb.style.width = copyW + 'px'; }
+      function fit(){ copyW = wOf('Copy'); slot.style.width = Math.max(copyW, wOf('Copied')) + 'px'; if (!copied) cb.style.width = copyW + 'px'; }
       fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       function done(){
         var w = wOf('Copied'); cl.textContent = 'Copied'; cb.style.width = w + 'px'; copied = true; live.textContent = 'Copied';
         clearTimeout(timer);
         timer = setTimeout(function(){ copied = false; cl.textContent = 'Copy'; cb.style.width = copyW + 'px'; live.textContent = ''; }, 2000);
       }
+      /* both ways failed: no new copy is allowed, so drop the button for the rest of the visit (the mailto link stays) */
+      function giveUp(){ clearTimeout(timer); if (document.activeElement === cb) mail.focus({ preventScroll: true }); if (slot.parentNode) slot.parentNode.removeChild(slot); }
       function fallback(){
-        var ok = false;
+        var ok = false, ta = null, sel = null, saved = [], prev = document.activeElement;
         try {
-          var rg = document.createRange(); rg.selectNodeContents(mail);
-          var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(rg);
+          sel = window.getSelection();
+          for (var n = 0; n < sel.rangeCount; n++) saved.push(sel.getRangeAt(n));
+          ta = document.createElement('textarea'); ta.value = addr; ta.setAttribute('readonly', ''); ta.setAttribute('aria-hidden', 'true'); ta.tabIndex = -1;
+          ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
+          document.body.appendChild(ta); ta.focus({ preventScroll: true }); ta.select(); ta.setSelectionRange(0, addr.length);
           ok = !!(document.execCommand && document.execCommand('copy'));
         } catch (e) {}
-        if (ok) done();
+        try {
+          if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+          if (prev && prev.focus) prev.focus({ preventScroll: true });
+          if (sel){ sel.removeAllRanges(); for (var m = 0; m < saved.length; m++) sel.addRange(saved[m]); }
+        } catch (e) {}
+        if (ok) done(); else giveUp();
       }
       cb.addEventListener('click', function(){
         try { navigator.clipboard.writeText(addr).then(done, fallback); } catch (e) { fallback(); }
