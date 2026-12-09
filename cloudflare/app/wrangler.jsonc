@@ -28,7 +28,7 @@
 
   // Invite list. A key equal to a lowercased email address. Any value (use "1"). Domain keys ("@domain.tld") invite nobody.
   "kv_namespaces": [
-    { "binding": "INVITES", "id": "REPLACE_WITH_KV_NAMESPACE_ID_BEFORE_DEPLOY" }
+    { "binding": "INVITES", "id": "12aa0965faad44a98a4fe99515260e2b" }
   ],
 
   // Per-IP limit (Cloudflare allows period 10 or 60 seconds; limits apply per Cloudflare location).
