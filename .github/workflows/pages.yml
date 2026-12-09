@@ -2,7 +2,8 @@
 # Publishes this repo to https://idonea-health.github.io/ (Pages source: GitHub Actions), which https://kylohealth.ai
 # serves through a Cloudflare Worker (cloudflare/worker.js). The product is Kylo (Kylo Health).
 #   /            index.html: the public landing page (made-up data in every figure)
-#   /signin.html role choice; each goes to https://app.kylohealth.ai/sign-in (Cloudflare Worker kylo-app, Kylo's own sign-in)
+#   /signin.html role choice; each goes to https://app.kylohealth.ai (Cloudflare Worker kylo-app behind Access; the links move
+#                to /sign-in at go-live, see cloudflare/app/README.md)
 #   /demo/       only a redirect to /signin.html; the demo itself is no longer published here
 #   /jwks.json   Kylo's public signing key for ModMed Bulk FHIR (do not change by hand)
 name: Publish site
