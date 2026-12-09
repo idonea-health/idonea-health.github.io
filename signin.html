@@ -24,7 +24,8 @@ a{color:inherit}
 
 /* left: the mark */
 .side{background:var(--deep);color:var(--deep-text);padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
-.home{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:26px;letter-spacing:-.04em;line-height:1;text-decoration:none;color:#F3F5F1;align-self:flex-start}
+.home{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:26px;letter-spacing:-.04em;line-height:1;text-decoration:none;color:#F3F5F1;align-self:flex-start;transition:opacity .1s ease-out}
+.home:active{opacity:.6}
 .home svg{width:26px;height:26px;overflow:visible}
 .big{width:min(62%,300px);align-self:center;overflow:visible;margin:40px 0}
 .big path{fill:none;stroke:#F3F5F1;stroke-width:9;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.5s cubic-bezier(.5,.1,.2,1) .15s forwards}
@@ -45,7 +46,7 @@ h1{font-weight:300;font-size:clamp(40px,5vw,64px);line-height:1;letter-spacing:-
 .roles li:first-child a{margin-top:0}
 .roles a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:20px 16px;margin:0 -16px;border-bottom:1px solid var(--line);text-decoration:none;transition:background .2s}
 .roles a:hover,.roles a:focus-visible{background:var(--paper-2)}
-.roles a:active{background:var(--line);transition:none}
+.roles a:active{background:var(--line);transition-duration:.1s}
 .roles .go{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 .roles a:hover .go{transform:translateX(4px)}
 ::selection{background:var(--ochre);color:#fff}
@@ -54,9 +55,9 @@ a{text-underline-offset:.18em}
 .roles .d{grid-column:1;color:var(--stone);font-size:16.5px;line-height:1.4}
 .roles .go{grid-row:1 / span 2;grid-column:2;font-size:16px;font-weight:500;white-space:nowrap}
 .fine{margin-top:26px;font-family:'STIX Two Text',serif;font-style:italic;font-size:16px;color:var(--stone);max-width:44ch}
-.fine a{font-style:normal;font-family:'Mukta',sans-serif;color:var(--ink)}
+.fine a{font-style:normal;font-family:'Mukta',sans-serif;color:var(--ink);transition:opacity .1s ease-out}.fine a:active{opacity:.55}
 .foot{margin-top:48px;display:flex;gap:22px;font-size:15px;color:var(--stone)}
-.foot a{text-decoration:none}.foot a:hover{color:var(--ink)}
+.foot a{text-decoration:none;transition:color .15s,opacity .1s ease-out}.foot a:hover{color:var(--ink)}.foot a:active{color:var(--ink);opacity:.55}
 .rise{opacity:0;transform:translateY(10px);animation:rise .7s cubic-bezier(.2,.8,.2,1) forwards}
 .rise.d1{animation-delay:.12s}.rise.d2{animation-delay:.24s}
 @keyframes rise{to{opacity:1;transform:none}}
@@ -69,7 +70,7 @@ a{text-underline-offset:.18em}
 }
 @media(prefers-reduced-motion:reduce){
   .big path{animation:none;stroke-dashoffset:0}.big rect{animation:none;transform:none}.big .pulse{animation:none}
-  .rise{animation:none;opacity:1;transform:none}.roles a,.roles .go{transition:none}
+  .rise{animation:none;opacity:1;transform:none}.roles a,.roles .go{transition:none}.roles a:hover .go{transform:none}.home,.fine a,.foot a{transition:none}
 }
 </style>
 </head>
