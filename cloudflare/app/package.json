@@ -1,0 +1,19 @@
+{
+  "name": "kylo-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --var DEV_MAIL:log",
+    "test": "vitest run",
+    "deploy:test": "wrangler deploy --name kylo-app-test",
+    "deploy": "node scripts/predeploy.mjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@fontsource/arimo": "^5.3.1",
+    "@fontsource/mukta": "^5.3.1",
+    "vitest": "~4.1.0",
+    "wrangler": "^4.171.1"
+  }
+}

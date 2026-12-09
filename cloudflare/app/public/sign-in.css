@@ -1,0 +1,675 @@
+@font-face{font-family:'Arimo';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/arimo-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Arimo';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/arimo-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Mukta';font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/mukta-latin-500-normal.woff2) format('woff2')}
+  :root {
+    --paper: #F3F5F1;
+    --surface: #FFFFFF;
+    --surface-subtle: #F8F8F6;
+    --ink: #22201E;
+    --ink-secondary: #52554F;
+    --hairline: #CDD2CA;
+    --hairline-soft: #E1E3DF;
+    --ochre: #8E5626;
+    --ochre-hover: #73441C;
+    --ochre-active: #5F3716;
+    --status-error: #B33427;
+
+    --font-display: 'Mukta', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-data: 'Arimo', -apple-system, BlinkMacSystemFont, sans-serif;
+
+    --radius-sm: 4px;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  ::selection {
+    background: var(--ochre);
+    color: #FFFFFF;
+  }
+
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-data);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--paper);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+  }
+
+  button, input {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    background: none;
+    border: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ochre);
+    outline-offset: 2px;
+  }
+
+  /* ── Page frame ──────────────────────────────────────────────────── */
+  .page-shell {
+    flex: 1;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 32px 28px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  /* ── Top wordmark bar ────────────────────────────────────────────── */
+  .brand-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    transition: opacity 100ms ease-out;
+  }
+
+  .brand:active {
+    opacity: 0.7;
+  }
+
+  .brand svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .brand-wordmark {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  /* ── Sign-in surface, centred on the page ───────────────────────── */
+  .signin-frame {
+    display: flex;
+    justify-content: center;
+  }
+
+  /* The form, one state at a time, on the white surface */
+  .form-panel {
+    width: 100%;
+    max-width: 461px;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    --pad-x: 36px;
+    --pad-t: 36px;
+    --pad-b: 32px;
+    padding: var(--pad-t) var(--pad-x) var(--pad-b);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    /* Tall enough for the tallest normal state (Other chosen), so the surface keeps its size from state to state. Error lines fill the free space; only Other with both of its errors showing grows it. */
+    min-height: 720px;
+  }
+
+  /* Clip only while a state change is under way, so nothing can scroll sideways */
+  .form-panel.is-moving {
+    overflow: hidden;
+    overflow: clip;
+  }
+
+  .form-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The state on its way out: taken out of the flow at its measured size (set by the script) */
+  .form-state.is-leaving {
+    position: absolute;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  /* The hand-off has little to show: centre it in the surface */
+  #state-done {
+    justify-content: center;
+  }
+
+  .form-heading {
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    margin-bottom: 22px;
+  }
+
+  .form-heading:focus {
+    outline: none;
+  }
+
+  .form-heading:has(+ .form-lede) {
+    margin-bottom: 8px;
+  }
+
+  .form-lede {
+    font-size: 14px;
+    color: var(--ink-secondary);
+    line-height: 1.45;
+    margin-bottom: 22px;
+  }
+
+  .form-lede strong {
+    color: var(--ink);
+    font-weight: 600;
+    word-break: break-all;
+  }
+
+  .signin-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-bottom: 22px;
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .field-error {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--status-error);
+  }
+
+  .field-error:empty:not([data-old]) {
+    display: none;
+  }
+
+  .field-error.is-anim,
+  .other-role-wrap.is-anim {
+    overflow: hidden;
+    overflow: clip;
+  }
+
+  /* The text that is on its way out, shown only while it fades and collapses (not read by screen readers) */
+  .field-error[data-old]::before {
+    content: attr(data-old);
+    content: attr(data-old) / "";
+  }
+
+  /* Role single-choice list */
+  .role-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-top: 1px solid var(--hairline-soft);
+    padding-top: 6px;
+  }
+
+  .role-item {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .role-bullet {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 4px;
+    cursor: pointer;
+    user-select: none;
+    border-radius: var(--radius-sm);
+    transition: background-color 120ms ease;
+  }
+
+  .role-bullet:hover {
+    background: var(--surface-subtle);
+  }
+
+  .role-bullet:active {
+    background: var(--hairline-soft);
+    transition-duration: 100ms;
+  }
+
+  .role-bullet input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+
+  .radio-mark {
+    width: 15px;
+    height: 15px;
+    border: 1px solid var(--ink-secondary);
+    border-radius: 50%;
+    background: var(--surface);
+    display: inline-grid;
+    place-content: center;
+    flex-shrink: 0;
+    transition: border-color 120ms ease;
+  }
+
+  .radio-mark::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink);
+    transform: scale(0);
+    transition: transform 120ms ease;
+  }
+
+  .role-bullet input[type="radio"]:checked + .radio-mark {
+    border-color: var(--ink);
+  }
+
+  .role-bullet input[type="radio"]:checked + .radio-mark::after {
+    transform: scale(1);
+  }
+
+  .role-bullet input[type="radio"]:focus-visible + .radio-mark {
+    outline: 2px solid var(--ochre);
+    outline-offset: 2px;
+  }
+
+  .role-text {
+    font-size: 14px;
+    color: var(--ink);
+    line-height: 1.35;
+  }
+
+  /* Conditional "Your role" field */
+  .other-role-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 25px;
+    padding-top: 12px;
+  }
+
+  /* Text inputs */
+  .text-input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    color: var(--ink);
+    transition: border-color 120ms ease;
+  }
+
+  .text-input::placeholder {
+    color: var(--ink-secondary);
+    opacity: 0.72;
+  }
+
+  .text-input:hover {
+    border-color: var(--ink-secondary);
+  }
+
+  .text-input:focus {
+    border-color: var(--ink);
+  }
+
+  .text-input:focus-visible {
+    outline: 2px solid var(--ochre);
+    outline-offset: 2px;
+  }
+
+  .text-input.is-error,
+  .text-input.is-error:hover,
+  .text-input.is-error:focus {
+    border-color: var(--status-error);
+  }
+
+  /* One-time code boxes: the same input, one digit each */
+  .otp-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .otp-row.is-shaking {
+    animation: shake 300ms ease;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+  }
+
+  .otp-input {
+    padding: 0;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .otp-input:disabled {
+    background: var(--surface-subtle);
+    color: var(--ink-secondary);
+    cursor: not-allowed;
+  }
+
+  .otp-input:disabled:hover {
+    border-color: var(--hairline);
+  }
+
+  /* Primary button */
+  .btn-primary {
+    width: 100%;
+    height: 40px;
+    padding: 0 16px;
+    background: var(--ochre);
+    color: #FFFFFF;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 140ms ease, transform 100ms ease;
+  }
+
+  .btn-primary:hover {
+    background: var(--ochre-hover);
+  }
+
+  .btn-primary:active {
+    background: var(--ochre-active);
+    transform: scale(0.99);
+  }
+
+  .btn-primary:disabled {
+    background: var(--ochre-hover);
+    cursor: progress;
+    transform: none;
+  }
+
+  /* A label that changes in place: the new text is real, the old one is a ghost (data-old) that leaves */
+  .btn-label,
+  .dg {
+    position: relative;
+    display: inline-block;
+  }
+
+  .btn-label::before,
+  .dg::before {
+    content: attr(data-old);
+    content: attr(data-old) / "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+
+  /* One digit of the countdown: a fixed-width box that clips the roll */
+  .dg {
+    width: 1ch;
+    clip-path: inset(0); /* clips the roll to the digit's own box and keeps the text on the line's baseline */
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dg .dv {
+    display: inline-block;
+  }
+
+  .secondary-links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .inline-feedback {
+    font-size: 13px;
+    color: var(--ink-secondary);
+    line-height: 1.45;
+    min-height: 19px;
+  }
+
+  /* Fine print and quiet links */
+  .signin-meta {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline-soft);
+  }
+
+  .fine-print {
+    font-size: 13px;
+    color: var(--ink-secondary);
+    line-height: 1.45;
+  }
+
+  .quiet-link,
+  .quiet-action {
+    font-size: 13px;
+    color: var(--ink-secondary);
+    border-bottom: 1px solid var(--hairline);
+    padding-bottom: 1px;
+    transition: color 120ms ease, border-color 120ms ease, opacity 100ms ease-out;
+  }
+
+  .quiet-link:active,
+  .quiet-action:active:not(:disabled) {
+    opacity: 0.6;
+  }
+
+  .quiet-link {
+    align-self: flex-start;
+  }
+
+  /* Header link: right-aligned on the logo's line */
+  .back-link {
+    align-self: center;
+  }
+
+  .quiet-link:hover,
+  .quiet-action:hover:not(:disabled) {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .quiet-action:disabled {
+    border-bottom-color: transparent;
+    cursor: default;
+  }
+
+  /* Hand-off: a quiet indeterminate line */
+  .progress {
+    position: relative;
+    height: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--hairline-soft);
+    overflow: hidden;
+  }
+
+  .progress::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 35%;
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    animation: indeterminate 1.1s ease-in-out infinite;
+  }
+
+  @keyframes indeterminate {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+  }
+
+  /* ── Footer ──────────────────────────────────────────────────────── */
+  .site-footer {
+    padding-top: 16px;
+    border-top: 1px solid var(--hairline);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 28px;
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+
+  .footer-brand {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .footer-link {
+    transition: color 120ms ease, opacity 100ms ease-out;
+  }
+
+  .footer-link:active {
+    opacity: 0.6;
+  }
+
+  .footer-link:hover {
+    color: var(--ink);
+  }
+
+  /* ── Responsive ──────────────────────────────────────────────────── */
+  @media (max-width: 860px) {
+    /* The surface stays put under the header; the footer sits at the bottom */
+    .page-shell {
+      justify-content: flex-start;
+    }
+    .site-footer {
+      margin-top: auto;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .page-shell {
+      padding: 20px 16px 24px;
+    }
+    .form-panel {
+      --pad-x: 20px;
+      --pad-t: 24px;
+      --pad-b: 24px;
+      max-width: none;
+      min-height: 0; /* full width, height follows the state */
+    }
+    .form-heading {
+      font-size: 26px;
+    }
+    .brand-bar {
+      padding-bottom: 4px;
+    }
+    .otp-row {
+      gap: 6px;
+    }
+
+    /* Tap targets of at least 44px, by padding and min-height only */
+    .brand,
+    .footer-link,
+    .quiet-link,
+    .quiet-action {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .quiet-link,
+    .quiet-action {
+      border-bottom: none;
+      padding-bottom: 0;
+      text-decoration: underline;
+      text-decoration-color: var(--hairline);
+      text-underline-offset: 3px;
+    }
+    .quiet-link:hover,
+    .quiet-action:hover:not(:disabled) {
+      text-decoration-color: var(--ink);
+    }
+    .quiet-action:disabled {
+      text-decoration: none;
+    }
+    .role-bullet {
+      min-height: 44px;
+    }
+    .text-input,
+    .btn-primary {
+      height: 44px;
+    }
+    .site-footer {
+      padding-top: 4px;
+      gap: 0 20px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+    .btn-primary:active {
+      transform: none;
+    }
+    .progress::before {
+      width: 40%;
+    }
+  }

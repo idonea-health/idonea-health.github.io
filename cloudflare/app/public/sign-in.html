@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F3F5F1">
+<meta name="referrer" content="same-origin">
+<title>Sign in · Kylo</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/sign-in.css">
+</head>
+<body>
+
+  <div class="page-shell">
+    <header class="brand-bar">
+      <a href="https://kylohealth.ai/" class="brand" aria-label="kylo home">
+        <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg>
+        <span class="brand-wordmark">kylo</span>
+      </a>
+      <a href="https://kylohealth.ai/" class="quiet-link back-link">Back to home</a>
+    </header>
+
+    <main class="signin-frame">
+      <!-- The sign-in surface: one state at a time -->
+      <div class="form-panel">
+
+        <!-- State 1: Sign in -->
+        <section class="form-state" id="state-signin" aria-labelledby="signin-title">
+          <h1 class="form-heading" id="signin-title" tabindex="-1">Sign in</h1>
+
+          <form class="signin-form" id="signInForm" novalidate>
+            <div class="field-group">
+              <span class="field-label" id="roleGroupLabel">What is your role?</span>
+
+              <div class="role-list" id="roleGroup" role="radiogroup" aria-labelledby="roleGroupLabel">
+              <div class="role-item">
+                <label class="role-bullet">
+                  <input type="radio" name="role" value="pi">
+                  <span class="radio-mark" aria-hidden="true"></span>
+                  <span class="role-text">Principal investigator</span>
+                </label>
+              </div>
+
+              <div class="role-item">
+                <label class="role-bullet">
+                  <input type="radio" name="role" value="sub_i">
+                  <span class="radio-mark" aria-hidden="true"></span>
+                  <span class="role-text">Sub-investigator</span>
+                </label>
+              </div>
+
+              <div class="role-item">
+                <label class="role-bullet">
+                  <input type="radio" name="role" value="coordinator">
+                  <span class="radio-mark" aria-hidden="true"></span>
+                  <span class="role-text">Study coordinator</span>
+                </label>
+              </div>
+
+              <div class="role-item">
+                <label class="role-bullet">
+                  <input type="radio" name="role" value="site_manager">
+                  <span class="radio-mark" aria-hidden="true"></span>
+                  <span class="role-text">Site director or manager</span>
+                </label>
+              </div>
+
+              <div class="role-item">
+                <label class="role-bullet">
+                  <input type="radio" name="role" value="sponsor">
+                  <span class="radio-mark" aria-hidden="true"></span>
+                  <span class="role-text">Sponsor</span>
+                </label>
+              </div>
+
+              <div class="role-item">
+                <label class="role-bullet">
+                  <input type="radio" name="role" value="cro">
+                  <span class="radio-mark" aria-hidden="true"></span>
+                  <span class="role-text">CRO</span>
+                </label>
+              </div>
+
+              <div class="role-item">
+                <label class="role-bullet">
+                  <input type="radio" name="role" value="other" id="roleOther">
+                  <span class="radio-mark" aria-hidden="true"></span>
+                  <span class="role-text">Other</span>
+                </label>
+
+                <div class="other-role-wrap" id="otherRoleWrap" hidden>
+                  <div class="other-role-inner">
+                    <label class="field-label" for="otherRoleInput">Your role</label>
+                    <input
+                      type="text"
+                      id="otherRoleInput"
+                      class="text-input"
+                      placeholder="e.g. Regulatory specialist"
+                      autocomplete="organization-title"
+                      maxlength="60"
+                    >
+                    <p class="field-error" id="otherError" role="alert"></p>
+                  </div>
+                </div>
+              </div>
+              </div>
+              <p class="field-error" id="roleError" role="alert"></p>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="workEmail">Work email</label>
+              <input
+                type="email"
+                id="workEmail"
+                class="text-input"
+                placeholder="name@practice.org"
+                autocomplete="email"
+                autocapitalize="none"
+                spellcheck="false"
+              >
+              <p class="field-error" id="emailError" role="alert"></p>
+            </div>
+
+            <button type="submit" class="btn-primary" id="signInBtn"><span class="btn-label"><span class="dv">Continue</span></span></button>
+          </form>
+
+          <div class="signin-meta">
+            <p class="fine-print">Access is by invitation. You'll get a one-time code by email.</p>
+            <a href="https://kylohealth.ai/demo.html" class="quiet-link" target="_blank" rel="noopener">Not invited yet? Book a demo</a>
+          </div>
+        </section>
+
+        <!-- State 2: Check your email -->
+        <section class="form-state" id="state-code" aria-labelledby="code-title" hidden>
+          <h1 class="form-heading" id="code-title" tabindex="-1">Check your email</h1>
+          <p class="form-lede">If <strong id="sentEmailDisplay"></strong> is on the invite list, we sent it a 6-digit code. It expires in 10 minutes.</p>
+
+          <form class="signin-form" id="otpForm" novalidate>
+            <div class="field-group">
+              <label class="field-label" for="otp-1">One-time code</label>
+              <div class="otp-row" id="otpRow" role="group" aria-label="6-digit one-time code">
+                <input type="text" id="otp-1" class="text-input otp-input" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1">
+                <input type="text" id="otp-2" class="text-input otp-input" inputmode="numeric" autocomplete="off" aria-label="Digit 2">
+                <input type="text" id="otp-3" class="text-input otp-input" inputmode="numeric" autocomplete="off" aria-label="Digit 3">
+                <input type="text" id="otp-4" class="text-input otp-input" inputmode="numeric" autocomplete="off" aria-label="Digit 4">
+                <input type="text" id="otp-5" class="text-input otp-input" inputmode="numeric" autocomplete="off" aria-label="Digit 5">
+                <input type="text" id="otp-6" class="text-input otp-input" inputmode="numeric" autocomplete="off" aria-label="Digit 6">
+              </div>
+              <p class="field-error" id="otpError" role="alert"></p>
+            </div>
+
+            <button type="submit" class="btn-primary" id="otpBtn"><span class="btn-label"><span class="dv">Continue</span></span></button>
+
+            <div class="secondary-links">
+              <button type="button" class="quiet-action" id="resendCodeBtn" disabled><span class="rl">Send a new code<span aria-hidden="true"> in 0:30</span></span></button>
+              <button type="button" class="quiet-action" id="differentEmailBtn">Use a different email</button>
+            </div>
+
+            <div class="inline-feedback" id="otpFeedback" aria-live="polite"></div>
+          </form>
+
+          <div class="signin-meta">
+            <p class="fine-print">No code after a minute? Access is by invitation.</p>
+            <a href="https://kylohealth.ai/demo.html" class="quiet-link" target="_blank" rel="noopener">Book a demo</a>
+          </div>
+        </section>
+
+        <!-- State 3: Signed in hand-off -->
+        <section class="form-state" id="state-done" aria-labelledby="done-title" hidden>
+          <h1 class="form-heading" id="done-title" tabindex="-1">You're in</h1>
+          <p class="form-lede" id="doneDesc" aria-live="polite">Opening your workspace…</p>
+          <div class="progress" id="doneProgress" aria-hidden="true"></div>
+        </section>
+
+      </div>
+
+    </main>
+
+    <footer class="site-footer">
+      <span class="footer-brand">Kylo Health</span>
+      <a href="mailto:nilesh@kylohealth.ai" class="footer-link" target="_blank" rel="noopener">Contact</a>
+      <a href="https://kylohealth.ai/privacy.html" class="footer-link" target="_blank" rel="noopener">Privacy</a>
+      <a href="https://kylohealth.ai/terms.html" class="footer-link" target="_blank" rel="noopener">Terms</a>
+    </footer>
+  </div>
+<script src="/sign-in.js" defer></script>
+</body>
+</html>
