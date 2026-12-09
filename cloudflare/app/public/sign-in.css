@@ -104,6 +104,11 @@
     gap: 10px;
     border-radius: var(--radius-sm);
     color: var(--ink);
+    transition: opacity 100ms ease-out;
+  }
+
+  .brand:active {
+    opacity: 0.7;
   }
 
   .brand svg {
@@ -132,23 +137,34 @@
     max-width: 461px;
     background: var(--surface);
     border: 1px solid var(--hairline);
-    padding: 36px 36px 32px;
+    --pad-x: 36px;
+    --pad-t: 36px;
+    --pad-b: 32px;
+    padding: var(--pad-t) var(--pad-x) var(--pad-b);
+    position: relative;
     display: flex;
     flex-direction: column;
     /* Tall enough for the tallest normal state (Other chosen), so the surface keeps its size from state to state. Error lines fill the free space; only Other with both of its errors showing grows it. */
     min-height: 720px;
   }
 
+  /* Clip only while a state change is under way, so nothing can scroll sideways */
+  .form-panel.is-moving {
+    overflow: hidden;
+    overflow: clip;
+  }
+
   .form-state {
     flex: 1;
     display: flex;
     flex-direction: column;
-    transition: opacity 180ms ease, transform 180ms ease;
   }
 
-  .form-state.is-entering {
-    opacity: 0;
-    transform: translateY(6px);
+  /* The state on its way out: taken out of the flow at its measured size (set by the script) */
+  .form-state.is-leaving {
+    position: absolute;
+    margin: 0;
+    pointer-events: none;
   }
 
   /* The hand-off has little to show: centre it in the surface */
@@ -213,8 +229,20 @@
     color: var(--status-error);
   }
 
-  .field-error:empty {
+  .field-error:empty:not([data-old]) {
     display: none;
+  }
+
+  .field-error.is-anim,
+  .other-role-wrap.is-anim {
+    overflow: hidden;
+    overflow: clip;
+  }
+
+  /* The text that is on its way out, shown only while it fades and collapses (not read by screen readers) */
+  .field-error[data-old]::before {
+    content: attr(data-old);
+    content: attr(data-old) / "";
   }
 
   /* Role single-choice list */
@@ -244,6 +272,11 @@
 
   .role-bullet:hover {
     background: var(--surface-subtle);
+  }
+
+  .role-bullet:active {
+    background: var(--hairline-soft);
+    transition-duration: 100ms;
   }
 
   .role-bullet input[type="radio"] {
@@ -295,12 +328,12 @@
   }
 
   /* Conditional "Your role" field */
-  .other-role-wrap {
+  .other-role-inner {
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding-left: 25px;
-    margin-top: 12px;
+    padding-top: 12px;
   }
 
   /* Text inputs */
@@ -409,6 +442,36 @@
     transform: none;
   }
 
+  /* A label that changes in place: the new text is real, the old one is a ghost (data-old) that leaves */
+  .btn-label,
+  .dg {
+    position: relative;
+    display: inline-block;
+  }
+
+  .btn-label::before,
+  .dg::before {
+    content: attr(data-old);
+    content: attr(data-old) / "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+
+  /* One digit of the countdown: a fixed-width box that clips the roll */
+  .dg {
+    width: 1ch;
+    clip-path: inset(0); /* clips the roll to the digit's own box and keeps the text on the line's baseline */
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dg .dv {
+    display: inline-block;
+  }
+
   .secondary-links {
     display: flex;
     align-items: center;
@@ -446,7 +509,12 @@
     color: var(--ink-secondary);
     border-bottom: 1px solid var(--hairline);
     padding-bottom: 1px;
-    transition: color 120ms ease, border-color 120ms ease;
+    transition: color 120ms ease, border-color 120ms ease, opacity 100ms ease-out;
+  }
+
+  .quiet-link:active,
+  .quiet-action:active:not(:disabled) {
+    opacity: 0.6;
   }
 
   .quiet-link {
@@ -513,7 +581,11 @@
   }
 
   .footer-link {
-    transition: color 120ms ease;
+    transition: color 120ms ease, opacity 100ms ease-out;
+  }
+
+  .footer-link:active {
+    opacity: 0.6;
   }
 
   .footer-link:hover {
@@ -536,7 +608,9 @@
       padding: 20px 16px 24px;
     }
     .form-panel {
-      padding: 24px 20px;
+      --pad-x: 20px;
+      --pad-t: 24px;
+      --pad-b: 24px;
       max-width: none;
       min-height: 0; /* full width, height follows the state */
     }

@@ -98,7 +98,7 @@ with sync_playwright() as p:
         check(f"[{tag}] Other without text asks for the role", pg.inner_text("#otherError") == "Tell us your role." and pg.evaluate("document.activeElement.id") == "otherRoleInput", pg.inner_text("#otherError"))
         pg.fill("#workEmail", "x"); pg.click("#signInBtn"); pg.wait_for_timeout(200)
         shot(pg, f"1b-validation-{tag}.png"); check_back(pg, tag, "validation errors")
-        pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.wait_for_timeout(100)
+        pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.wait_for_timeout(350)
         check(f"[{tag}] choosing another role hides Other and its error", not pg.locator("#otherRoleWrap").is_visible() and pg.inner_text("#otherError") == "")
         addr = email(); pg.fill("#workEmail", addr); pg.click("#signInBtn")
         pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(300)
@@ -242,6 +242,141 @@ with sync_playwright() as p:
     check("resend: new code mail sent and countdown restarts", code_count(addr) == 2 and pg.locator("#resendCodeBtn").is_disabled())
     pg.locator("#otp-1").focus(); type_code(pg, latest_code(addr)); pg.wait_for_url(B + "/?role=cro", timeout=8000)
     check("resend: new code signs in", True); ctx.close()
+
+
+    # ================= microinteractions: slide direction, expanding fields, countdown, busy label, reduced motion =========
+    STUB_START = lambda r: r.fulfill(status=200, content_type="application/json", body='{"ok":true}')
+    PROBE = """() => {
+      const P = window.__p = { frames: [], enter: [], on: true };
+      const st = [...document.querySelectorAll('.form-state')], panel = document.querySelector('.form-panel');
+      const tx = e => { const t = getComputedStyle(e).transform; return t === 'none' ? 0 : new DOMMatrix(t).m41; };
+      const snap = () => st.map(e => ({ id: e.id, hidden: e.hidden, tx: tx(e), op: +getComputedStyle(e).opacity }));
+      new MutationObserver(() => P.enter.push(snap())).observe(panel, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+      (function f() { if (!P.on) return; const b = panel.getBoundingClientRect();
+        P.frames.push({ st: snap(), sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, w: b.width, h: b.height }); requestAnimationFrame(f); })();
+    }"""
+    def probe(pg): pg.evaluate(PROBE)
+    def probe_done(pg): return pg.evaluate("(()=>{window.__p.on=false;return window.__p})()")
+    def stx(snap, id_): return [x for x in snap if x["id"] == id_][0]
+    def to_code_stub(pg, role="coordinator"):
+        pg.locator(f"label.role-bullet:has(input[value={role}])").click(); pg.fill("#workEmail", "dr@practice.org"); pg.click("#signInBtn")
+        pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(450)
+    def rest_clean(pg):  # nothing left behind after a state change
+        return pg.evaluate("""(()=>{const st=[...document.querySelectorAll('.form-state')];const vis=st.filter(e=>!e.hidden);
+          return vis.length===1 && st.every(e=>!e.classList.contains('is-leaving') && !e.hasAttribute('inert') && !e.hasAttribute('aria-hidden') && !e.style.cssText) && !document.querySelector('.form-panel').classList.contains('is-moving') && !document.querySelector('.form-panel').style.cssText
+          && st.every(e=>e.getAnimations().length===0)})()""")
+    for (w, h, tag) in [(1440, 900, "desktop"), (390, 844, "mobile")]:
+        ctx, pg = newpage(w, h); pg.route("**/auth/start", STUB_START); pg.goto(B + "/sign-in"); pg.wait_for_timeout(300)
+        # forward: sign in -> check your email
+        probe(pg); to_code_stub(pg); P = probe_done(pg)
+        first = stx(P["enter"][0], "state-code") if P["enter"] else None
+        out_x = [stx(f["st"], "state-signin")["tx"] for f in P["frames"] if not stx(f["st"], "state-signin")["hidden"]]
+        check(f"[{tag}] forward: entering state starts to the right (positive shift), opacity 0", first and first["tx"] > 20 and first["op"] < .2, str(first))
+        check(f"[{tag}] forward: leaving state moves left (negative shift)", out_x and min(out_x) < -5 and max(out_x) <= 1, f"min {min(out_x) if out_x else None}")
+        check(f"[{tag}] forward: no sideways scroll in any frame of the transition", P["frames"] and all(f["sw"] <= f["cw"] for f in P["frames"]), f"{len(P['frames'])} frames")
+        if tag == "desktop": check("forward: the surface keeps its size in every frame", len({(round(f["w"]), round(f["h"])) for f in P["frames"]}) == 1, str({(round(f["w"]), round(f["h"])) for f in P["frames"]}))
+        check(f"[{tag}] forward: settled cleanly (one state, no leftovers) and focus on the first code box", rest_clean(pg) and pg.evaluate("document.activeElement.id") == "otp-1")
+        # back: use a different email
+        probe(pg); pg.click("#differentEmailBtn"); pg.wait_for_timeout(450); P = probe_done(pg)
+        first = stx(P["enter"][0], "state-signin") if P["enter"] else None
+        out_x = [stx(f["st"], "state-code")["tx"] for f in P["frames"] if not stx(f["st"], "state-code")["hidden"]]
+        check(f"[{tag}] back: entering state starts to the left (negative shift)", first and first["tx"] < -20 and first["op"] < .2, str(first))
+        check(f"[{tag}] back: leaving state moves right", out_x and max(out_x) > 5 and min(out_x) >= -1, f"max {max(out_x) if out_x else None}")
+        check(f"[{tag}] back: no sideways scroll in any frame", all(f["sw"] <= f["cw"] for f in P["frames"]))
+        check(f"[{tag}] back: settled cleanly and focus on the email field", rest_clean(pg) and pg.evaluate("document.activeElement.id") == "workEmail")
+        # fast forward/back: turned around mid-flight, no frame jumps by more than a few px, and it ends in the last state asked for
+        probe(pg); pg.click("#signInBtn"); pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(70)
+        pg.click("#differentEmailBtn"); pg.wait_for_timeout(60); pg.click("#signInBtn"); pg.wait_for_timeout(500); P = probe_done(pg)
+        jumps = [abs(stx(b["st"], i)["tx"] - stx(a["st"], i)["tx"]) for a, b in zip(P["frames"], P["frames"][1:]) for i in ("state-signin", "state-code") if not stx(a["st"], i)["hidden"] and not stx(b["st"], i)["hidden"]]
+        check(f"[{tag}] fast forward/back/forward: motion is continuous (largest one-frame jump {max(jumps) if jumps else 0:.0f}px)", jumps and max(jumps) < 30, str(max(jumps) if jumps else None))
+        check(f"[{tag}] fast forward/back/forward: ends in the code state, clean, no sideways scroll", pg.locator("#state-code").is_visible() and not pg.locator("#state-signin").is_visible() and rest_clean(pg) and all(f["sw"] <= f["cw"] for f in P["frames"]))
+        ctx.close()
+
+        # the Other field and inline errors
+        ctx, pg = newpage(w, h); pg.goto(B + "/sign-in"); pg.wait_for_timeout(300)
+        before = frame(pg); pg.locator("label.role-bullet:has(input[value=other])").click(); pg.wait_for_timeout(90)
+        mid = pg.evaluate("(()=>{const e=document.getElementById('otherRoleWrap');return [e.getBoundingClientRect().height,e.getAnimations().length,e.hidden]})()")
+        pg.wait_for_timeout(350)
+        end = pg.evaluate("(()=>{const e=document.getElementById('otherRoleWrap');return [e.getBoundingClientRect().height,e.getAnimations().length,e.hidden,e.style.cssText,getComputedStyle(e).height,e.scrollHeight,e.classList.contains('is-anim'),document.activeElement.id]})()")
+        check(f"[{tag}] Other field expands (mid-flight height between 0 and full), ends at auto height with no inline style", 0 < mid[0] < end[0] and mid[1] > 0 and not mid[2] and end[1] == 0 and end[3] == "" and not end[6] and abs(end[0] - end[5]) < 1, f"mid={mid} end={end}")
+        check(f"[{tag}] Other field takes focus when chosen by keyboard/mouse path (input focusable at rest)", pg.evaluate("document.getElementById('otherRoleInput').focus() || document.activeElement.id") == "otherRoleInput")
+        if tag == "desktop": check("surface keeps its size while Other expands", frame(pg) == before, f"{before} {frame(pg)}")
+        pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.wait_for_timeout(60)
+        c1 = pg.evaluate("(()=>{const e=document.getElementById('otherRoleWrap');const i=document.getElementById('otherRoleInput');i.focus();return [e.inert,e.hidden,e.getBoundingClientRect().height>0,document.activeElement===i]})()")
+        check(f"[{tag}] while collapsing the field is inert and cannot take focus", c1[0] and not c1[1] and c1[2] and not c1[3], str(c1))
+        pg.wait_for_timeout(350)
+        c2 = pg.evaluate("(()=>{const e=document.getElementById('otherRoleWrap');const i=document.getElementById('otherRoleInput');i.focus();return [e.hidden,e.inert,e.getBoundingClientRect().height,document.activeElement===i,e.getAnimations().length]})()")
+        check(f"[{tag}] collapsed at rest: hidden, not focusable, no height, no animation", c2[0] and c2[2] == 0 and not c2[3] and c2[4] == 0, str(c2))
+        # reverse mid-flight: open, close after 80 ms, open again after 60 ms
+        pg.locator("label.role-bullet:has(input[value=other])").click(); pg.wait_for_timeout(80)
+        pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.wait_for_timeout(60)
+        pg.locator("label.role-bullet:has(input[value=other])").click(); pg.wait_for_timeout(450)
+        r = pg.evaluate("(()=>{const e=document.getElementById('otherRoleWrap');return [e.hidden,e.inert,e.getAnimations().length,e.style.cssText,Math.abs(e.getBoundingClientRect().height-e.scrollHeight)<1]})()")
+        check(f"[{tag}] Other: open/close/open mid-flight ends open at auto height", r == [False, False, 0, "", True], str(r))
+        # inline errors expand and collapse
+        pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.wait_for_timeout(350)
+        pg.click("#signInBtn"); pg.wait_for_timeout(90)
+        e1 = pg.evaluate("(()=>{const e=document.getElementById('emailError');return [e.getBoundingClientRect().height,e.getAnimations().length,e.textContent]})()")
+        pg.wait_for_timeout(350)
+        e2 = pg.evaluate("(()=>{const e=document.getElementById('emailError');return [e.getBoundingClientRect().height,e.getAnimations().length,e.style.cssText]})()")
+        check(f"[{tag}] inline error expands (mid-flight height under the full height, role=alert text present at once)", e1[2] == "Enter your work email." and 0 <= e1[0] < e2[0] and e1[1] > 0 and e2[1] == 0 and e2[2] == "", f"{e1} {e2}")
+        pg.fill("#workEmail", "a"); pg.wait_for_timeout(60)
+        c = pg.evaluate("(()=>{const e=document.getElementById('emailError');return [e.textContent,e.getBoundingClientRect().height,e.hasAttribute('data-old')]})()")
+        check(f"[{tag}] inline error collapses: text already cleared for readers, ghost still shrinking", c[0] == "" and c[1] > 0 and c[2], str(c))
+        pg.wait_for_timeout(350)
+        c = pg.evaluate("(()=>{const e=document.getElementById('emailError');return [e.textContent,e.getBoundingClientRect().height,e.hasAttribute('data-old'),getComputedStyle(e).display]})()")
+        check(f"[{tag}] inline error gone at rest (display none, no ghost)", c == ["", 0, False, "none"], str(c))
+        ctx.close()
+
+        # busy label: no change of width or height
+        ctx, pg = newpage(w, h)
+        pg.route("**/auth/start", lambda r: (time.sleep(.6), r.fulfill(status=503, content_type="application/json", body='{"error":"unavailable"}'))[1])
+        pg.goto(B + "/sign-in"); pg.wait_for_timeout(300)
+        pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.fill("#workEmail", "dr@practice.org")
+        pg.evaluate("window.__r=[];(function f(){const b=document.getElementById('signInBtn').getBoundingClientRect();window.__r.push([Math.round(b.width*10),Math.round(b.height*10),document.getElementById('signInBtn').innerText]);if(!window.__stop)requestAnimationFrame(f)})()")
+        pg.click("#signInBtn"); pg.wait_for_timeout(1300); pg.evaluate("window.__stop=1"); rr = pg.evaluate("window.__r")
+        check(f"[{tag}] busy label: button keeps width and height through Continue, Sending code…, Continue", len({(a, b) for a, b, _ in rr}) == 1, str({(a, b) for a, b, _ in rr}))
+        check(f"[{tag}] busy label: text reads Sending code… while busy and Continue after", any(t == "Sending code…" for _, _, t in rr) and rr[-1][2] == "Continue" and "\n" not in rr[-1][2], str(sorted({t for _, _, t in rr})))
+        ctx.close()
+
+    # countdown: stable accessible name, nothing announced, digits roll, label does not shift
+    ctx, pg = newpage(390, 844); pg.route("**/auth/start", STUB_START); pg.goto(B + "/sign-in"); pg.wait_for_timeout(300)
+    to_code_stub(pg, "cro")
+    names, widths, live, rolled = [], [], [], False
+    for i in range(6):
+        names.append(pg.get_by_role("button", name="Send a new code", exact=True).count())
+        widths.append(pg.evaluate("Math.round(document.querySelector('#resendCodeBtn .rl').getBoundingClientRect().width*10)"))
+        live.append(pg.evaluate("[...document.querySelectorAll('[aria-live],[role=alert]')].filter(e=>!e.closest('[hidden]')).map(e=>e.textContent).join('|')"))
+        pg.wait_for_timeout(430)
+    try:
+        pg.wait_for_function("document.getElementById('resendCodeBtn').getAnimations({subtree:true}).some(a=>a.effect.pseudoElement==='::before')", timeout=2500, polling="raf"); rolled = True
+    except Exception: rolled = False
+    check("countdown: accessible name stays exactly 'Send a new code' (the button, found by role and name, on every sample)", all(n == 1 for n in names), str(names))
+    check("countdown: the digits are aria-hidden", pg.evaluate("!!document.querySelector('#resendCodeBtn .cd').closest('[aria-hidden=true]')"))
+    check("countdown: nothing announced (live regions and alerts stay empty)", all(x.strip('|') == '' for x in live), str(set(live)))
+    check("countdown: label width does not change while it ticks", len(set(widths)) == 1, str(set(widths)))
+    check("countdown: seconds roll (ghost and new digit animate)", rolled)
+    check("countdown: visible text still reads Send a new code in 0:NN", re.fullmatch(r"Send a new code in 0:\d\d", pg.inner_text("#resendCodeBtn")) is not None, repr(pg.inner_text("#resendCodeBtn")))
+    ctx.close()
+
+    # reduced motion: no movement anywhere
+    for (w, h, tag) in [(1440, 900, "desktop"), (390, 844, "mobile")]:
+        ctx = br.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce"); pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append((w, "pageerror", str(e)))); pg.route("**/auth/start", STUB_START); pg.goto(B + "/sign-in"); pg.wait_for_timeout(300)
+        probe(pg); to_code_stub(pg); pg.click("#differentEmailBtn"); pg.wait_for_timeout(450); P = probe_done(pg)
+        moved = [f for f in P["frames"] if any(x["tx"] != 0 for x in f["st"])]
+        check(f"[{tag}] reduced motion: no state ever has a transform in flight ({len(P['frames'])} frames)", not moved and all(f["sw"] <= f["cw"] for f in P["frames"]), str(moved[:1]))
+        check(f"[{tag}] reduced motion: states crossfade (opacity changes), then settle clean", any(0 < x["op"] < 1 for f in P["frames"] for x in f["st"]) and rest_clean(pg))
+        pg.locator("label.role-bullet:has(input[value=other])").click()
+        im = pg.evaluate("(()=>{const e=document.getElementById('otherRoleWrap');return [e.hidden,e.getAnimations().length,e.getBoundingClientRect().height>0]})()")
+        check(f"[{tag}] reduced motion: Other appears at once, nothing animating", im == [False, 0, True], str(im))
+        pg.locator("label.role-bullet:has(input[value=pi])").click(); pg.fill("#workEmail", ""); pg.click("#signInBtn")
+        anims = pg.evaluate("document.getAnimations({subtree:true}).filter(a=>a.effect&&a.effect.getKeyframes().some(k=>(k.transform&&k.transform!=='none')||(k.height))).length")
+        check(f"[{tag}] reduced motion: no transform or height animations after errors and clicks", anims == 0, str(anims))
+        pg.fill("#workEmail", "dr@practice.org"); pg.click("#signInBtn"); pg.wait_for_selector("#state-code:not([hidden])"); pg.wait_for_timeout(1300)
+        anims = pg.evaluate("document.getAnimations({subtree:true}).filter(a=>a.effect&&a.effect.getKeyframes().some(k=>(k.transform&&k.transform!=='none')||(k.height)) && a.effect.getComputedTiming().iterations!==Infinity).length")
+        check(f"[{tag}] reduced motion: countdown digits do not roll", anims == 0, str(anims))
+        ctx.close()
 
     br.close()
 check("0 console errors", not errors, str(errors[:5]))

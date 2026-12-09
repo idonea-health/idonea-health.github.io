@@ -45,20 +45,276 @@
     var currentRoleText = '';
     var current = 'signin';
 
-    /* ── State switching ───────────────────────────────────────────── */
-    function show(name, focusEl) {
-      current = name;
-      Object.keys(panels).forEach(function (key) {
-        panels[key].hidden = key !== name;
+    /* ── Motion helpers ────────────────────────────────────────────────
+       Everything moves with the Web Animations API, started from where the element is now (its computed
+       style), so a second change in the middle of one turns around smoothly and never snaps. Under
+       prefers-reduced-motion nothing moves: states crossfade, the rest is instant. */
+    var EASE = 'cubic-bezier(.2,.8,.2,1)';
+    var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var canAnimate = typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
+    function reduced() { return !motionQuery || motionQuery.matches; }
+    function moves() { return canAnimate && !reduced(); }
+    var running = [];
+    function track(a) {
+      running.push(a);
+      var done = function () { var i = running.indexOf(a); if (i > -1) running.splice(i, 1); };
+      a.addEventListener('finish', done);
+      a.addEventListener('cancel', done);
+      return a;
+    }
+    if (motionQuery && motionQuery.addEventListener) {
+      motionQuery.addEventListener('change', function () {
+        if (reduced()) running.slice().forEach(function (a) { try { a.finish(); } catch (err) { /* already over */ } });
       });
-      var panel = panels[name];
-      panel.classList.add('is-entering');
-      void panel.offsetWidth; // commit the start state so the transition runs
-      panel.classList.remove('is-entering');
+    }
+    function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+    function shiftOf(el) {
+      var t = window.getComputedStyle(el).transform;
+      if (!t || t === 'none') return 0;
+      try { return new DOMMatrix(t).m41; } catch (err) { return 0; }
+    }
+    function liftOf(el) {
+      var t = window.getComputedStyle(el).transform;
+      if (!t || t === 'none') return 0;
+      try { return new DOMMatrix(t).m42; } catch (err) { return 0; }
+    }
+
+    /* A text that changes in place: the new text is real, the old one is a ghost (data-old, drawn by CSS) that
+       leaves. host holds one .dv child. dist is how far both travel (a length, 0 for a plain crossfade). */
+    function roll(host, text, dist, instantWhenReduced) {
+      var dv = host.firstChild;
+      var old = dv.textContent;
+      if (old === text) return;
+      var cut = dv._a, ghost = host._g;
+      var from = { op: 1, y: 0 };
+      if (cut) { from = { op: num(window.getComputedStyle(dv).opacity), y: liftOf(dv) }; }
+      if (cut) cut.cancel();
+      if (ghost) ghost.cancel();
+      dv.textContent = text;
+      if (!canAnimate || (reduced() && instantWhenReduced)) { host.removeAttribute('data-old'); return; }
+      host.setAttribute('data-old', old);
+      var move = moves() && dist;
+      var opts = { duration: 160, easing: EASE, fill: 'both' };
+      var inKf = [{ opacity: 0 }, { opacity: 1 }];
+      var outKf = [{ opacity: from.op }, { opacity: 0 }];
+      if (move) {
+        inKf[0].transform = 'translateY(' + dist + ')'; inKf[1].transform = 'translateY(0)';
+        outKf[0].transform = 'translateY(' + from.y + 'px)'; outKf[1].transform = 'translateY(-' + dist + ')';
+      }
+      var a = track(dv.animate(inKf, opts));
+      var g;
+      try { g = track(host.animate(outKf, { duration: 160, easing: EASE, fill: 'both', pseudoElement: '::before' })); } catch (err) { g = null; }
+      dv._a = a; host._g = g;
+      a.addEventListener('finish', function () {
+        if (dv._a !== a) return;
+        dv._a = null; host._g = null; host.removeAttribute('data-old'); a.cancel(); if (g) g.cancel();
+      });
+    }
+
+    /* Primary button label (Continue / Sending code… / Checking…): crossfade, same width and height */
+    function setLabel(btn, text) { roll(btn.querySelector('.btn-label'), text, '6px', false); }
+
+    /* ── State switching ───────────────────────────────────────────── */
+    var ORDER = { signin: 0, code: 1, done: 2 };
+    var SHIFT = 56;
+    var DUR = 240;
+    var panelBox = document.querySelector('.form-panel');
+    var panelKeys = Object.keys(panels);
+
+    function freeze(el) {
+      el.style.left = el.offsetLeft + 'px';
+      el.style.top = el.offsetTop + 'px';
+      el.style.width = el.offsetWidth + 'px';
+      el.style.height = el.offsetHeight + 'px';
+      el.classList.add('is-leaving');
+    }
+    function unfreeze(el) {
+      el.classList.remove('is-leaving');
+      el.style.left = el.style.top = el.style.width = el.style.height = '';
+    }
+    function anyMoving() {
+      return panelKeys.some(function (k) { return panels[k]._a; }) || !!panelBox._a;
+    }
+    function frames(op0, x0, op1, x1, withShift) {
+      var a = { opacity: op0 }, b = { opacity: op1 };
+      if (withShift) { a.transform = 'translateX(' + x0 + 'px)'; b.transform = 'translateX(' + x1 + 'px)'; }
+      return [a, b];
+    }
+
+    function transition(prev, name) {
+      var dir = ORDER[name] > ORDER[prev] ? 1 : -1;
+      if (!canAnimate) {
+        panelKeys.forEach(function (key) { panels[key].hidden = key !== name; });
+        return;
+      }
+      var withShift = moves();
+      var h0 = withShift ? panelBox.getBoundingClientRect().height : 0;
+      // Where each visible state is right now (mid-flight values included), before anything is touched
+      var snap = {};
+      panelKeys.forEach(function (k) {
+        var el = panels[k];
+        if (el.hidden) return;
+        snap[k] = { op: num(window.getComputedStyle(el).opacity), x: shiftOf(el) };
+      });
+      panelKeys.forEach(function (k) { if (panels[k]._a) { panels[k]._a.cancel(); panels[k]._a = null; } });
+      if (panelBox._a) { panelBox._a.cancel(); panelBox._a = null; }
+      panelBox.classList.add('is-moving');
+
+      // First the states that leave: out of the flow at their measured size, inert and hidden from readers
+      panelKeys.forEach(function (k) {
+        var el = panels[k];
+        if (k === name || el.hidden) return;
+        if (!el.classList.contains('is-leaving')) freeze(el);
+        el.setAttribute('inert', '');
+        el.setAttribute('aria-hidden', 'true');
+        var a = track(el.animate(frames(snap[k].op, snap[k].x, 0, -dir * SHIFT, withShift), { duration: DUR, easing: EASE, fill: 'both' }));
+        el._a = a;
+        a.addEventListener('finish', function () {
+          if (el._a !== a) return;
+          el._a = null;
+          a.cancel();
+          if (current !== k) {
+            el.hidden = true;
+            unfreeze(el);
+            el.removeAttribute('inert');
+            el.removeAttribute('aria-hidden');
+          }
+          if (!anyMoving()) panelBox.classList.remove('is-moving');
+        });
+      });
+
+      // Then the state that arrives, from the side it comes from (or from where it was, when turned around)
+      var inEl = panels[name];
+      var s = snap[name] || { op: 0, x: dir * SHIFT };
+      if (inEl.classList.contains('is-leaving')) unfreeze(inEl);
+      inEl.hidden = false;
+      inEl.removeAttribute('inert');
+      inEl.removeAttribute('aria-hidden');
+      var ia = track(inEl.animate(frames(s.op, s.x, 1, 0, withShift), { duration: DUR, easing: EASE, fill: 'both' }));
+      inEl._a = ia;
+      ia.addEventListener('finish', function () {
+        if (inEl._a !== ia) return;
+        inEl._a = null;
+        ia.cancel();
+        if (!anyMoving()) panelBox.classList.remove('is-moving');
+      });
+
+      // The surface eases to the new state's height where the two differ (phones); on desktop it keeps its size
+      if (withShift) {
+        var h1 = panelBox.getBoundingClientRect().height;
+        if (Math.abs(h0 - h1) > 1) {
+          var ha = track(panelBox.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: DUR + 40, easing: EASE }));
+          panelBox._a = ha;
+          ha.addEventListener('finish', function () {
+            if (panelBox._a !== ha) return;
+            panelBox._a = null;
+            if (!anyMoving()) panelBox.classList.remove('is-moving');
+          });
+        }
+      }
+    }
+
+    function keepInView(el) {
+      var r = el.getBoundingClientRect();
+      if (r.top < 0) window.scrollBy(0, r.top - 24);
+      else if (r.bottom > window.innerHeight) window.scrollBy(0, r.bottom - window.innerHeight + 24);
+    }
+
+    function show(name, focusEl) {
+      var prev = current;
+      current = name;
+      if (name !== prev) transition(prev, name);
       document.title = titles[name];
-      var target = focusEl || panel.querySelector('h1');
-      target.focus();
+      var target = focusEl || panels[name].querySelector('h1');
+      target.focus({ preventScroll: true });
+      keepInView(target);
       if (focusEl && focusEl.select) focusEl.select();
+    }
+
+    /* The "Your role" field and the inline errors open and close by height (measured, then animated from where
+       they are now). At rest a closed field is `hidden`, so it cannot be reached or read. */
+    function boxNow(el) {
+      var cs = window.getComputedStyle(el);
+      return { h: num(cs.height), op: num(cs.opacity), mt: num(cs.marginTop) };
+    }
+    // Stop a running open/close and say where it had got to (null when nothing was running)
+    function halt(el) {
+      var a = el._a;
+      if (!a) return null;
+      var now = boxNow(el);
+      a.cancel();
+      el._a = null;
+      return now;
+    }
+    function grow(el, from, to, gap, done) {
+      el.classList.add('is-anim');
+      var a = track(el.animate([
+        { height: from.h + 'px', opacity: from.op, marginTop: from.mt + 'px' },
+        { height: to.h + 'px', opacity: to.op, marginTop: (to.open ? 0 : -gap) + 'px' }
+      ], { duration: 220, easing: EASE, fill: 'both' }));
+      el._a = a;
+      a.addEventListener('finish', function () {
+        if (el._a !== a) return;
+        el._a = null;
+        a.cancel();
+        el.classList.remove('is-anim');
+        if (done) done();
+      });
+    }
+    function gapOf(el) { return num(window.getComputedStyle(el.parentNode).rowGap); }
+
+    function openOther(open, instant) {
+      if (!moves() || instant) {
+        halt(otherWrap);
+        otherWrap.classList.remove('is-anim');
+        otherWrap.hidden = !open;
+        otherWrap.inert = false;
+        return;
+      }
+      var cur = halt(otherWrap);
+      if (open) {
+        if (!otherWrap.hidden && !cur) return; // already open
+        otherWrap.classList.remove('is-anim');
+        otherWrap.hidden = false;
+        otherWrap.inert = false;
+        grow(otherWrap, cur || { h: 0, op: 0, mt: 0 }, { h: otherWrap.getBoundingClientRect().height, op: 1, open: true }, 0, null);
+      } else {
+        if (otherWrap.hidden) return; // already closed
+        otherWrap.inert = true; // closing: nothing in it can be focused any more
+        grow(otherWrap, cur || { h: otherWrap.getBoundingClientRect().height, op: 1, mt: 0 }, { h: 0, op: 0, open: false }, 0, function () {
+          otherWrap.hidden = true;
+          otherWrap.inert = false;
+        });
+      }
+    }
+
+    // Set the text of an inline error: it opens when text arrives and closes (its old text fading with it) when cleared
+    function setText(el, msg, instant) {
+      var has = !!msg, shown = !!el.textContent;
+      if (has === shown) { if (has) el.textContent = msg; return; }
+      if (!has && el.hasAttribute('data-old')) return; // already closing
+      if (!moves() || instant) {
+        halt(el);
+        el.classList.remove('is-anim');
+        el.removeAttribute('data-old');
+        el.textContent = msg || '';
+        return;
+      }
+      var old = el.textContent;
+      var cur = halt(el);
+      el.classList.remove('is-anim');
+      var gap = gapOf(el);
+      if (has) {
+        el.removeAttribute('data-old');
+        el.textContent = msg;
+        grow(el, cur || { h: 0, op: 0, mt: -gap }, { h: el.getBoundingClientRect().height, op: 1, open: true }, gap, null);
+      } else {
+        el.textContent = '';
+        el.setAttribute('data-old', old);
+        grow(el, cur || { h: el.getBoundingClientRect().height, op: 1, mt: 0 }, { h: 0, op: 0, open: false }, gap, function () {
+          el.removeAttribute('data-old');
+        });
+      }
     }
 
     /* ── State 1: role + email ─────────────────────────────────────── */
@@ -66,15 +322,15 @@
     var LEGACY_ROLES = { physician: 'pi' };
     var OTHER_MAX = 60;
 
-    function syncOther() {
+    function syncOther(instant) {
       var isOther = roleOther.checked;
-      otherWrap.hidden = !isOther;
-      if (!isOther) setOtherError('');
+      if (!isOther) setOtherError('', true);
+      openOther(isOther, instant);
     }
 
     function setRole(value) {
       roleInputs.forEach(function (input) { input.checked = input.value === value; });
-      syncOther();
+      syncOther(true);
     }
 
     function presetRoleFromUrl() {
@@ -87,7 +343,7 @@
     }
 
     function setRoleError(msg) {
-      roleError.textContent = msg || '';
+      setText(roleError, msg);
       if (msg) {
         roleGroup.setAttribute('aria-invalid', 'true');
         roleGroup.setAttribute('aria-describedby', 'roleError');
@@ -97,8 +353,8 @@
       }
     }
 
-    function setOtherError(msg) {
-      otherError.textContent = msg || '';
+    function setOtherError(msg, instant) {
+      setText(otherError, msg, instant);
       otherInput.classList.toggle('is-error', !!msg);
       if (msg) {
         otherInput.setAttribute('aria-invalid', 'true');
@@ -110,7 +366,7 @@
     }
 
     function setEmailError(msg) {
-      emailError.textContent = msg || '';
+      setText(emailError, msg);
       workEmail.classList.toggle('is-error', !!msg);
       if (msg) {
         workEmail.setAttribute('aria-invalid', 'true');
@@ -216,7 +472,7 @@
       currentRoleText = currentRole === 'other' ? otherText() : '';
       sending = true;
       signInBtn.disabled = true;
-      signInBtn.textContent = 'Sending code…';
+      setLabel(signInBtn, 'Sending code…');
       post('/auth/start', roleBody()).then(function (r) {
         if (r.status === 200) {
           enterCodeState(30);
@@ -245,7 +501,7 @@
       }).then(function () {
         sending = false;
         signInBtn.disabled = false;
-        signInBtn.textContent = 'Continue';
+        setLabel(signInBtn, 'Continue');
       });
     });
 
@@ -255,7 +511,7 @@
     }
 
     function setOtpError(msg) {
-      otpError.textContent = msg || '';
+      setText(otpError, msg);
       otpInputs.forEach(function (input) {
         input.classList.toggle('is-error', !!msg);
         if (msg) {
@@ -284,16 +540,41 @@
       otpRow.classList.add('is-shaking');
     }
 
+    /* The countdown: the label and its seconds. The digits are drawn in fixed-width boxes and roll (old one up
+       and out, new one in); they are hidden from screen readers, so the button keeps one steady name,
+       "Send a new code", and nothing is announced each second. */
+    var digitBoxes = null;
+    function clock(left) {
+      return Math.floor(left / 60) + ':' + (left % 60 < 10 ? '0' : '') + (left % 60);
+    }
+    function paintCountdown(left) {
+      var text = clock(left);
+      if (!digitBoxes || digitBoxes.length !== text.length) {
+        var html = '<span class="rl">Send a new code<span aria-hidden="true"> in <span class="cd">';
+        for (var i = 0; i < text.length; i++) {
+          html += text.charAt(i) === ':' ? ':' : '<span class="dg"><span class="dv">' + text.charAt(i) + '</span></span>';
+        }
+        resendBtn.innerHTML = html + '</span></span></span>';
+        digitBoxes = Array.prototype.slice.call(resendBtn.querySelector('.cd').childNodes);
+        return;
+      }
+      digitBoxes.forEach(function (box, i) {
+        if (box.nodeType === 1) roll(box, text.charAt(i), '100%', true);
+      });
+    }
+
     function startCountdown(seconds) {
       clearInterval(countdownTimer);
       var left = seconds;
+      digitBoxes = null;
       function paint() {
         if (left > 0) {
           resendBtn.disabled = true;
-          resendBtn.textContent = 'Send a new code in ' + Math.floor(left / 60) + ':' + (left % 60 < 10 ? '0' : '') + (left % 60);
+          paintCountdown(left);
         } else {
           clearInterval(countdownTimer);
           resendBtn.disabled = false;
+          digitBoxes = null;
           resendBtn.textContent = 'Send a new code';
         }
       }
@@ -375,7 +656,7 @@
       }
       checking = true;
       otpBtn.disabled = true;
-      otpBtn.textContent = 'Checking…';
+      setLabel(otpBtn, 'Checking…');
       post('/auth/verify', { email: currentEmail, code: entered, next: nextUrl }).then(function (r) {
         if (r.status === 200 && r.data && r.data.ok) {
           enterDoneState(r.data.next);
@@ -408,7 +689,7 @@
       }).then(function () {
         checking = false;
         otpBtn.disabled = false;
-        otpBtn.textContent = 'Continue';
+        setLabel(otpBtn, 'Continue');
       });
     }
 
