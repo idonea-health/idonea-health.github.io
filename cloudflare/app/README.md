@@ -163,6 +163,9 @@ back is one switch.
    invited address, and reach the demo. Old links such as `/?role=physician` must also end up on the Kylo sign-in.
 4. Done Dec 9, 2026: the website's Sign in buttons link straight to `https://app.kylohealth.ai/sign-in`, and the old
    `signin.html` role page is only a redirect there.
+5. Preview links: old versions of `kylo-app` are the plain demo with no sign-in, and their per-version preview addresses
+   (`<version>-kylo-app.<account>.workers.dev`) would show it to anyone. `preview_urls` is `false` in `wrangler.jsonc`; keep it so,
+   and after any deploy check kylo-app > Settings > Domains & Routes shows Preview URLs off.
 
 Cloudflare's docs say Bypass turns off Access's checks and logging for matching traffic and that Cloudflare does not recommend it
 as permanent access for internal apps. That is fine here: the Worker is the gate now, and this is a stand-down state, not the end state.

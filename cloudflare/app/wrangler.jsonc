@@ -5,6 +5,8 @@
   "name": "kylo-app",
   "main": "src/worker.js",
   "compatibility_date": "2026-08-01",
+  // Old versions hold the plain demo with no sign-in, so per-version preview links stay off (turned off in the dashboard Dec 9, 2026).
+  "preview_urls": false,
   "compatibility_flags": ["nodejs_compat"],
 
   // Deployer: attach app.kylohealth.ai as a Custom Domain in the dashboard (Workers > kylo-app > Settings > Domains),
