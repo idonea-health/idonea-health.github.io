@@ -161,10 +161,8 @@ back is one switch.
    policy: it stays saved for rollback.)
 3. Open https://app.kylohealth.ai in a private window: you must land on Kylo's own page (not a Cloudflare page), sign in with the
    invited address, and reach the demo. Old links such as `/?role=physician` must also end up on the Kylo sign-in.
-4. Last, in a separate small change to this repo (it publishes the moment it merges, so only after step 3 passed): in the root
-   `signin.html` change the three role links from `https://app.kylohealth.ai/?role=...` to
-   `https://app.kylohealth.ai/sign-in?role=...`. Then check https://kylohealth.ai/signin.html: each role link opens the Kylo
-   sign-in with the role already chosen. Until then the old links keep working, because the gate sends them to the sign-in.
+4. Done Dec 9, 2026: the website's Sign in buttons link straight to `https://app.kylohealth.ai/sign-in`, and the old
+   `signin.html` role page is only a redirect there.
 
 Cloudflare's docs say Bypass turns off Access's checks and logging for matching traffic and that Cloudflare does not recommend it
 as permanent access for internal apps. That is fine here: the Worker is the gate now, and this is a stand-down state, not the end state.

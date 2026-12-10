@@ -6,7 +6,7 @@ Kylo's public website, live at **https://kylohealth.ai** (the company is Kylo He
 | - | - |
 | `index.html` | The public landing page (self-contained: its styles and scripts are in the file). Every figure on it uses made-up data. |
 | `demo.html` | Book a demo: what the call covers, with the Calendly calendar embedded. |
-| `signin.html` | Sign in by role (physicians and investigators, coordinators, CROs and sponsors); each link goes to https://app.kylohealth.ai with the role chosen (behind Cloudflare Access today). Pointing these links at Kylo's own sign-in (`https://app.kylohealth.ai/sign-in?role=...`) is a go-live step in `cloudflare/app/README.md`, done only after the Worker is deployed. |
+| `signin.html` | Only a redirect to Kylo's own sign-in at https://app.kylohealth.ai/sign-in (role, work email, a 6-digit emailed code), kept so old links work. The site's Sign in buttons link there directly. |
 | `demo/index.html` | Redirect to the sign-in page. The demo is served by the Cloudflare Worker `kylo-app` (static upload of the kylo-mvp build, plus a small script that turns `?role=` into the demo's role). Until the new sign-in goes live it sits behind Access policy "Kylo app invitees"; after go-live Kylo's own sign-in (`cloudflare/app/`) is the gate. |
 | `cloudflare/app/` | Source of the `kylo-app` Worker's sign-in: role (a plain list, with an Other option and a type-in) + work email, a 6-digit emailed code, a signed session cookie, then the demo. Has its own tests and a step-by-step go-live runbook (`cloudflare/app/README.md`). Not published by the Pages workflow. |
 | `jwks.json` | Kylo's public signing key, registered with ModMed for Bulk FHIR. Never edit by hand. |
