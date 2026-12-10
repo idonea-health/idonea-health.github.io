@@ -38,7 +38,7 @@ jobs:
       - name: Collect the site files
         run: mkdir _site && cp -r index.html signin.html demo.html kylo.css favicon.svg favicon-32.png apple-touch-icon.png robots.txt jwks.json privacy.html terms.html logo.png email-logo.png email-mark.png demo fonts _site/
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
       - id: deploy
