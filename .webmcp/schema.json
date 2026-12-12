@@ -1,0 +1,27 @@
+{
+  "tools": [
+    {
+      "name": "ask_site",
+      "description": "Answers a question from the Kylo website's own pages: what Kylo is, how it works, who it is for, how patient data is protected, and where to book a demo. Use for any general question about Kylo before opening pages.",
+      "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "description": "The visitor's question or topic, in their own words"}}, "required": ["query"], "additionalProperties": false},
+      "annotations": {"readOnlyHint": true}
+    },
+    {
+      "name": "get_data_promises",
+      "description": "Returns Kylo's written data protection promises and what stays with a practice versus what leaves it. Use when the visitor asks how patient data is handled, shared, sold or used for AI.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "annotations": {"readOnlyHint": true}
+    },
+    {
+      "name": "open_page",
+      "description": "Opens one of the Kylo website's pages in this tab so the visitor can read it. Use when the visitor asks to see a page or a section for their kind of organization.",
+      "inputSchema": {"type": "object", "properties": {"destination": {"type": "string", "enum": ["Home", "How we do it", "Solutions for research sites", "Solutions for site networks", "Solutions for CROs", "Solutions for sponsors", "Data protection", "Company"], "description": "The page to open"}}, "required": ["destination"], "additionalProperties": false},
+      "annotations": {"readOnlyHint": true}
+    },
+    {
+      "name": "start_demo_booking",
+      "description": "Opens Kylo's Book a demo page, where the visitor picks a time for a call themselves. Use when the visitor wants a demo, a call, or to talk to Kylo. It does not book anything on its own.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+    }
+  ]
+}

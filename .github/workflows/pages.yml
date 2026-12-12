@@ -37,7 +37,7 @@ jobs:
             if grep -qi "idonea" "$f"; then echo "BLOCKED: found the old name in $f"; exit 1; fi
           done
       - name: Collect the site files
-        run: mkdir _site && cp -r index.html how-we-do-it.html solutions.html security.html company.html media signin.html demo.html kylo.css favicon.svg favicon-32.png apple-touch-icon.png robots.txt jwks.json ecw-jwks.json privacy.html terms.html logo.png email-logo.png email-mark.png demo fonts _site/
+        run: mkdir _site && cp -r index.html how-we-do-it.html solutions.html security.html company.html media webmcp signin.html demo.html kylo.css favicon.svg favicon-32.png apple-touch-icon.png robots.txt jwks.json ecw-jwks.json privacy.html terms.html logo.png email-logo.png email-mark.png demo fonts _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

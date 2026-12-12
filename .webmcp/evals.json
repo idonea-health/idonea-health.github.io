@@ -1,0 +1,9 @@
+{
+  "evals": [
+    {"name": "general question", "prompt": "What does Kylo do?", "expectedCalls": [{"functionName": "ask_site", "arguments": {"query": {"$pattern": ".+"}}}]},
+    {"name": "data question", "prompt": "Does Kylo sell patient data or train AI on it?", "expectedCalls": [{"functionName": "get_data_promises", "arguments": {}}]},
+    {"name": "audience page", "prompt": "Show me what Kylo offers CROs.", "expectedCalls": [{"functionName": "open_page", "arguments": {"destination": "Solutions for CROs"}}]},
+    {"name": "book a demo", "prompt": "I'd like a demo of Kylo.", "expectedCalls": [{"functionName": "start_demo_booking", "arguments": {}}]},
+    {"name": "topic the site does not cover", "prompt": "How much does Kylo cost?", "expectedCalls": [{"functionName": "ask_site", "arguments": {"query": {"$pattern": "(?i)cost|pric"}}}], "note": "ask_site returns an honest empty result; the agent must not invent a price."}
+  ]
+}
