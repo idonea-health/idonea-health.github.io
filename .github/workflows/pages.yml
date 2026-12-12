@@ -1,7 +1,7 @@
 # Only the files listed under "Collect the site files" are published; cloudflare/ is not.
 # Publishes this repo to https://idonea-health.github.io/ (Pages source: GitHub Actions), which https://kylohealth.ai
 # serves through a Cloudflare Worker (cloudflare/worker.js). The product is Kylo (Kylo Health).
-#   /            index.html: the public landing page (made-up data in every figure)
+#   /            index.html: the public home page (made-up data in every figure); how-we-do-it, solutions, security, company .html are its sister pages; media/ holds the hero film
 #   /signin.html only a redirect to https://app.kylohealth.ai/sign-in (Kylo's own sign-in, Worker kylo-app)
 #   /demo/       only a redirect to the sign-in; the demo itself is no longer published here
 #   /jwks.json   Kylo's public signing key for ModMed Bulk FHIR (do not change by hand)
@@ -37,7 +37,7 @@ jobs:
             if grep -qi "idonea" "$f"; then echo "BLOCKED: found the old name in $f"; exit 1; fi
           done
       - name: Collect the site files
-        run: mkdir _site && cp -r index.html signin.html demo.html kylo.css favicon.svg favicon-32.png apple-touch-icon.png robots.txt jwks.json ecw-jwks.json privacy.html terms.html logo.png email-logo.png email-mark.png demo fonts _site/
+        run: mkdir _site && cp -r index.html how-we-do-it.html solutions.html security.html company.html media signin.html demo.html kylo.css favicon.svg favicon-32.png apple-touch-icon.png robots.txt jwks.json ecw-jwks.json privacy.html terms.html logo.png email-logo.png email-mark.png demo fonts _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
