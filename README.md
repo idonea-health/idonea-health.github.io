@@ -4,7 +4,8 @@ Kylo's public website, live at **https://kylohealth.ai** (the company is Kylo He
 
 | Path | What it is |
 | - | - |
-| `index.html` | The public landing page (self-contained: its styles and scripts are in the file). Every figure on it uses made-up data. |
+| `index.html` and its sister pages | The public site: home, how we do it, who we work with, data protection, company. Edit the HTML directly; styles are in `site.css`. After a wording change run `python3 scripts/build_webmcp_index.py`. |
+| `js/` | `population-data.js` draws one made-up population (same seed, same people every time) that every figure uses, `population.js` is the interactive part of the home page, `site.js` is shared behaviour, `lenis.js` is a vendored scroll library (MIT). |
 | `demo.html` | Book a demo: what the call covers, with the Calendly calendar embedded. |
 | `signin.html` | Only a redirect to Kylo's own sign-in at https://app.kylohealth.ai/sign-in (role, work email, a 6-digit emailed code), kept so old links work. The site's Sign in buttons link there directly. |
 | `demo/index.html` | Redirect to the sign-in page. The demo is served by the Cloudflare Worker `kylo-app` (static upload of the kylo-mvp build, plus a small script that turns `?role=` into the demo's role). Until the new sign-in goes live it sits behind Access policy "Kylo app invitees"; after go-live Kylo's own sign-in (`cloudflare/app/`) is the gate. |
