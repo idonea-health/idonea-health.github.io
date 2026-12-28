@@ -28,6 +28,14 @@ export const json = (data, status = 200, headers = {}) =>
 export const redirect = (location, status = 302, headers = {}) =>
   secure(new Response(null, { status, headers: { location, ...headers } }));
 
+// Signed in, but the invite names no page that is live. Says so in words, with a way to sign out.
+export const nothingToOpen = () =>
+  secure(new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Kylo</title>
+<link rel="stylesheet" href="/sign-in.css"><main style="max-width:26rem;margin:20vh auto;padding:0 1.5rem"><h1>There is no page here for you yet</h1>
+<p>You are signed in, but your Kylo page is not ready. Please ask the person at Kylo who invited you.</p>
+<form method="post" action="/auth/sign-out"><button type="submit">Sign out</button></form></main></html>`,
+  { status: 404, headers: { "content-type": "text/html; charset=utf-8" } }));
+
 export const busy = (seconds) =>
   json({ error: "busy", retry_after: seconds }, 429, { "retry-after": String(seconds) });
 

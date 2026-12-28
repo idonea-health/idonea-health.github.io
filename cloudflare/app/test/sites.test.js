@@ -20,8 +20,8 @@ async function cookieFor(email) {
   const now = Math.floor(Date.now() / 1000);
   return `__Host-kylo_session=${await signSession(SECRET, { sub: email, role: "coordinator", iat: now, exp: now + 600 })}`;
 }
-async function open(path, value, headers = HTML, method = "GET") {
-  const email = uniqueEmail();
+const staffEmail = () => uniqueEmail().replace("example.org", "kylohealth.ai");
+async function open(path, value, headers = HTML, method = "GET", email = uniqueEmail()) {
   if (value !== undefined) await inviteTo(email, value);
   const res = await call(path, { method, headers: { ...headers, cookie: await cookieFor(email) }, e: siteEnv() });
   return { res, status: res.status, to: res.headers.get("location"), text: await res.text() };
@@ -48,7 +48,7 @@ describe("each site's own page", () => {
     for (const p of tries) {
       const page = await open(p, "north");
       expect(page.status, p).toBe(302);
-      expect(page.to, p).toBe("/north");
+      expect(page.to.split("?")[0], p).toBe("/north");
       const other = await open(p, "north", { accept: "*/*" });
       expect(other.status, p).toBe(404);
       expect(page.text + other.text, p).not.toMatch(/SOUTH PAGE|MAIN DEMO/);
@@ -65,11 +65,22 @@ describe("each site's own page", () => {
   });
   it("Kylo staff open the main page and every site", async () => {
     for (const v of ["1", "*"]) {
-      expect((await open("/", v)).text).toBe("MAIN DEMO");
-      expect((await open("/north", v)).text).toBe("NORTH PAGE");
-      expect((await open("/south", v)).text).toBe("SOUTH PAGE");
-      expect((await open("/nowhere", v)).status).toBe(404);
+      const staff = (path) => open(path, v, HTML, "GET", staffEmail());
+      expect((await staff("/")).text).toBe("MAIN DEMO");
+      expect((await staff("/north")).text).toBe("NORTH PAGE");
+      expect((await staff("/south")).text).toBe("SOUTH PAGE");
+      expect((await staff("/nowhere")).status).toBe(404);
     }
+  });
+  it("a staff invite on an address outside Kylo opens nothing", async () => {
+    for (const v of ["1", "*"]) for (const at of ["someone@practice.org", "x@kylohealth.ai.evil.example", "x@notkylohealth.ai"]) for (const p of ["/", "/north", "/sites/north/"]) {
+      const r = await open(p, v, HTML, "GET", at);
+      expect([r.status, /NORTH PAGE|MAIN DEMO/.test(r.text)], at + p).toEqual([404, false]);
+      expect(r.text).toContain("There is no page here for you yet");
+    }
+  });
+  it("the role picked at sign-in is kept on the way to the site's page", async () => {
+    expect((await open("/?role=coordinator", "north")).to).toBe("/north?role=coordinator");
   });
   it("an invite with no usable site name opens nothing", async () => {
     for (const v of ["", " ", ",", "NORTH", "../south", "sites", "auth", "0/1", "true", "11"]) {

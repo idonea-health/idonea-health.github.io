@@ -87,7 +87,8 @@ npx wrangler kv namespace create INVITES
 It prints an `id`. Put it in `wrangler.jsonc` in place of `REPLACE_WITH_KV_NAMESPACE_ID_BEFORE_DEPLOY` (commit that
 one line). Add each invited person, lowercase, one command each (use `--remote` so it goes to the live list):
 ```
-npx wrangler kv key put --binding INVITES --remote "name@practice.org" 1
+npx wrangler kv key put --binding INVITES --remote "name@kylohealth.ai" 1            # Kylo staff
+npx wrangler kv key put --binding INVITES --remote "name@practice.org" "<site name>"  # a customer (see "Add a site")
 ```
 Invite **individual addresses only**. There is no "whole organisation" key (a key like `@practice.org` invites nobody). Why:
 with a whole-domain invite, anyone on the internet could type made-up addresses at that domain, and each made-up address
@@ -98,7 +99,8 @@ Remove someone: `npx wrangler kv key delete --binding INVITES --remote "name@pra
 ### Add a site
 
 Every customer has their own page behind the same sign-in, at `https://app.kylohealth.ai/<name>` (for example `/zai-health`).
-The value of an invite says what that person may open: `1` is Kylo staff (the main page and every site), a site's name is that
+The value of an invite says what that person may open: `1` on a `@kylohealth.ai` address
+is Kylo staff (the main page and every site) and on any other address opens nothing, a site's name is that
 site only, and names with commas are those sites only.
 1. Build the site's page: in `kylo-mvp`, `ui/coordinator-demo/brands/<name>/` holds its logo, wording and numbers, and
    `BRAND=<name> node build.mjs` makes `dist/<name>/index.html`.

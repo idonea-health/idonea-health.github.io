@@ -1,5 +1,5 @@
 // Kylo's sign-in gate in front of the demo. Every request passes through here (assets.run_worker_first).
-import { json, redirect, secure, unavailable, logEvent } from "./http.js";
+import { json, nothingToOpen, redirect, secure, unavailable, logEvent } from "./http.js";
 import * as auth from "./auth.js";
 import { COOKIE, clearCookie, readCookie, verifySession } from "./session.js";
 import { accessFor, siteInPath, sitePage } from "./sites.js";
@@ -75,8 +75,8 @@ async function route(request, env, ctx) {
   // Everyone else sees their own site and nothing more. Any other address, real or not, gets the same answer,
   // so it never says which other sites exist.
   const home = access.sites[0];
-  if (home && name !== home && wantsHtml(request)) return redirect("/" + home);
-  return json({ error: "not_found" }, 404);
+  if (home && name !== home && wantsHtml(request)) return redirect("/" + home + url.search);
+  return wantsHtml(request) ? nothingToOpen() : json({ error: "not_found" }, 404);
 }
 
 export default {
