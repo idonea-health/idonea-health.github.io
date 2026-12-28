@@ -43,9 +43,10 @@ export async function pagesFor(request, env, access) {
   let names = access.sites;
   if (access.staff) {
     const list = await env.ASSETS.fetch(new Request(new URL("/site-list.json", request.url)));
-    names = list.ok ? (await list.json()).map(siteName).filter(Boolean) : [];
+    const found = list.ok ? await list.json().catch(() => []) : [];
+    names = Array.isArray(found) ? found.map(siteName).filter(Boolean) : [];
   }
   const live = [];
-  for (const n of names) if (await sitePage(request, env, n)) live.push(["/" + n, n.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ")]);
+  for (const n of names) if (await sitePage(request, env, n)) live.push(["/" + n, n.split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ")]);
   return access.staff ? [["/", "Kylo demo"], ...live] : live;
 }

@@ -106,6 +106,18 @@ describe("each site's own page", () => {
     expect(mine.res.headers.get("cache-control")).toBe("no-store");
     expect(mine.res.headers.get("content-security-policy")).toContain("default-src 'none'");
   });
+  it("the account page still opens with an odd site name or a damaged list", async () => {
+    PAGES["/sites/a--b/"] = "ODD PAGE";
+    const good = PAGES["/site-list.json"];
+    expect((await open("/account", "a--b")).text).toContain('<a href="/a--b">A B</a>');
+    for (const bad of ["not json", "{}", "null", '[1,null,"NORTH"]']) {
+      PAGES["/site-list.json"] = bad;
+      const r = await open("/account", "1", HTML, "GET", staffEmail());
+      expect([r.status, r.text.includes("Sign out"), r.text.includes('href="/"')], bad).toEqual([200, true, true]);
+    }
+    PAGES["/site-list.json"] = good;
+    delete PAGES["/sites/a--b/"];
+  });
   it("the account page needs a session and a live invite, and shows the address as text", async () => {
     const out = await call("/account", { headers: HTML, e: siteEnv() });
     expect([out.status, out.headers.get("location")]).toEqual([302, "/sign-in?next=%2Faccount"]);
