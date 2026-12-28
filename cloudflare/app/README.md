@@ -30,7 +30,8 @@ the demo later wants a "Sign out" button, it needs only a small form: `<form met
 | `src/mail.js` | `sendCode(env, to, code)`: the only place that talks to the mail provider. |
 | `public/` | Static files: the sign-in page (`sign-in.html`, `.css`, `.js`, self-hosted fonts (Arimo 400/600, Mukta 500), favicons) and a **placeholder** `index.html`. |
 | `test/` | Vitest tests in the Workers runtime (`*.test.js`) and a Playwright browser run (`browser/run_browser.py`). |
-| `scripts/predeploy.mjs` | Stops a production deploy while `public/index.html` is still the placeholder. |
+| `src/sites.js` | Which site's page a signed-in person may open, from the value of their invite. |
+| `scripts/predeploy.mjs` | Stops a production deploy while `public/index.html` is still the placeholder or a site's folder is not right, and lists the sites being published. |
 
 The demo build (`index.html` from the kylo-mvp repo) is **not** in git. `.gitignore` keeps everything else in
 `public/` out of commits. It is copied into `public/` at deploy time (step 6).
@@ -93,6 +94,21 @@ with a whole-domain invite, anyone on the internet could type made-up addresses 
 would get its own set of code guesses. With one key per person, the guesses are limited to the few people actually invited.
 Remove someone: `npx wrangler kv key delete --binding INVITES --remote "name@practice.org"`.
 **[FOUNDER]** decides who is invited. The real addresses go only into this command, never into git.
+
+### Add a site
+
+Every customer has their own page behind the same sign-in, at `https://app.kylohealth.ai/<name>` (for example `/zai-health`).
+The value of an invite says what that person may open: `1` is Kylo staff (the main page and every site), a site's name is that
+site only, and names with commas are those sites only.
+1. Build the site's page: in `kylo-mvp`, `ui/coordinator-demo/brands/<name>/` holds its logo, wording and numbers, and
+   `BRAND=<name> node build.mjs` makes `dist/<name>/index.html`.
+2. Copy it to `public/sites/<name>/index.html` next to every other site's folder. A deploy replaces everything that is live, so
+   a folder left out stops opening. `npm run deploy` prints the sites it is about to publish.
+3. `npm run deploy`, then invite the customer's people, one command each:
+```
+npx wrangler kv key put --binding INVITES --remote "name@practice.org" "<name>"
+```
+Someone with one site who types another address is sent back to their own, and is never told which other sites exist.
 
 **4. [FOUNDER] Set up the sending domain (Cloudflare Email Sending).** Cloudflare dashboard > Compute > Email Service >
 Email Sending > Onboard Domain > choose `kylohealth.ai`. Cloudflare adds DNS records (this is the DNS step):
@@ -197,13 +213,13 @@ Do these in this order.
 Other emergencies:
 - **Sign everyone out now:** run step 5 again with a new secret.
 - **Cut one person off:** `npx wrangler kv key delete --binding INVITES --remote "name@practice.org"`. They cannot sign in again
-  (a code already sent stops working too). Their open session lasts up to 12 hours (`SESSION_HOURS`); rotating the secret ends it at once.
+  (a code already sent stops working too), and an open session stops at the next page they load (allow a minute for the list to update).
 
 ## Known limits
 
 - Someone who knows an invited address can make that person's sign-in fail for a while: wrong guesses lock that address, and send caps stop new
   codes. They do not get in, but the person is locked out until the limits clear.
-- Sessions last 12 hours and can only be ended early by rotating the secret (which signs everyone out).
+- Sessions last 12 hours. Removing the invite ends one early; rotating the secret signs everyone out.
 - The role is chosen by the person; it is a view of the demo, not a permission. Anyone invited can pick any role.
 - Codes: 5 tries per code, 10 failed tries per address per day, 3 codes per 15 minutes (30 seconds apart). More than 100 wrong
   codes across all addresses in an hour makes sign-in answer "busy" for everyone until the hour clears.

@@ -1,0 +1,107 @@
+import { describe, it, expect } from "vitest";
+import { call, makeEnv, uniqueEmail, start, codeFrom, cookieValue, SECRET } from "./helpers.js";
+import { env as testEnv } from "cloudflare:test";
+import { signSession } from "../src/session.js";
+import { siteName, siteInPath } from "../src/sites.js";
+
+const HTML = { accept: "text/html" };
+const PAGES = { "/": "MAIN DEMO", "/index.html": "MAIN DEMO", "/sites/north/": "NORTH PAGE", "/sites/south/": "SOUTH PAGE" };
+
+// Static files as Cloudflare serves them: percent-encoded letters are decoded, and a folder's index.html answers for the folder.
+const files = {
+  fetch: async (request) => {
+    const path = decodeURIComponent(new URL(request.url).pathname).replace(/index(\.html)?$/, "");
+    return PAGES[path] ? new Response(PAGES[path], { headers: { "content-type": "text/html" } }) : new Response("none", { status: 404 });
+  },
+};
+const siteEnv = () => makeEnv({ ASSETS: files });
+const inviteTo = (email, value) => testEnv.INVITES.put(email, value);
+async function cookieFor(email) {
+  const now = Math.floor(Date.now() / 1000);
+  return `__Host-kylo_session=${await signSession(SECRET, { sub: email, role: "coordinator", iat: now, exp: now + 600 })}`;
+}
+async function open(path, value, headers = HTML, method = "GET") {
+  const email = uniqueEmail();
+  if (value !== undefined) await inviteTo(email, value);
+  const res = await call(path, { method, headers: { ...headers, cookie: await cookieFor(email) }, e: siteEnv() });
+  return { res, status: res.status, to: res.headers.get("location"), text: await res.text() };
+}
+
+describe("each site's own page", () => {
+  it("a signed-out person never gets a site's page, and comes back to it after signing in", async () => {
+    for (const p of ["/north", "/north/", "/sites/north/", "/sites/north/index.html"]) {
+      const r = await call(p, { headers: HTML, e: siteEnv() });
+      expect(r.status, p).toBe(302);
+      expect(r.headers.get("location"), p).toBe("/sign-in?next=" + encodeURIComponent(p));
+    }
+  });
+  it("a site's person opens their page, and / takes them to it", async () => {
+    const own = await open("/north", "north");
+    expect([own.status, own.text]).toEqual([200, "NORTH PAGE"]);
+    expect(own.res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await open("/north/", "north")).toMatchObject({ status: 200, text: "NORTH PAGE" });
+    expect(await open("/", "north")).toMatchObject({ status: 302, to: "/north" });
+  });
+  it("a site's person never gets the main page or another site, however the address is written", async () => {
+    const tries = ["/", "/index.html", "/index", "/south", "/south/", "/sites/south/", "/sites/south/index.html", "/sites/south",
+      "/%73ites/south/", "/s%6futh", "/sites/north/../south/", "/north/../south", "/sites/north/", "//south", "/SOUTH", "/north/south", "/%2Fsouth", "/south?x=/north", "/south#/north"];
+    for (const p of tries) {
+      const page = await open(p, "north");
+      expect(page.status, p).toBe(302);
+      expect(page.to, p).toBe("/north");
+      const other = await open(p, "north", { accept: "*/*" });
+      expect(other.status, p).toBe(404);
+      expect(page.text + other.text, p).not.toMatch(/SOUTH PAGE|MAIN DEMO/);
+    }
+  });
+  it("a site that exists and one that does not get the same answer", async () => {
+    const real = await open("/south", "north", { accept: "*/*" }), made = await open("/nowhere", "north", { accept: "*/*" });
+    expect([real.status, real.text]).toEqual([made.status, made.text]);
+  });
+  it("a person with two sites opens both and lands on the first", async () => {
+    expect((await open("/north", "north, south")).text).toBe("NORTH PAGE");
+    expect((await open("/south", "north, south")).text).toBe("SOUTH PAGE");
+    expect((await open("/", "north, south")).to).toBe("/north");
+  });
+  it("Kylo staff open the main page and every site", async () => {
+    for (const v of ["1", "*"]) {
+      expect((await open("/", v)).text).toBe("MAIN DEMO");
+      expect((await open("/north", v)).text).toBe("NORTH PAGE");
+      expect((await open("/south", v)).text).toBe("SOUTH PAGE");
+      expect((await open("/nowhere", v)).status).toBe(404);
+    }
+  });
+  it("an invite with no usable site name opens nothing", async () => {
+    for (const v of ["", " ", ",", "NORTH", "../south", "sites", "auth", "0/1", "true", "11"]) {
+      for (const p of ["/", "/north", "/south", "/sites/north/"]) {
+        const r = await open(p, v);
+        expect(r.text, `${v} ${p}`).not.toMatch(/PAGE|DEMO/);
+      }
+    }
+  });
+  it("removing an invite ends the visit at the next page", async () => {
+    const r = await open("/north", undefined);
+    expect([r.status, r.to]).toEqual([302, "/sign-in"]);
+    expect(r.res.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect((await open("/north", undefined, { accept: "*/*" })).status).toBe(401);
+  });
+  it("only GET and HEAD reach a page", async () => {
+    expect((await open("/north", "north", HTML, "POST")).status).toBe(405);
+    expect((await open("/north", "north", HTML, "HEAD")).status).toBe(200);
+  });
+  it("signing in with an emailed code from a site's address comes back to that site", async () => {
+    const e = siteEnv(), email = uniqueEmail();
+    await inviteTo(email, "north");
+    await start(email, "coordinator", e);
+    const r = await call("/auth/verify", { method: "POST", json: { email, code: codeFrom(e), next: "/north" }, e });
+    expect((await r.json()).next).toBe("/north?role=coordinator");
+    const page = await call("/north?role=coordinator", { headers: { ...HTML, cookie: `__Host-kylo_session=${cookieValue(r)}` }, e });
+    expect(await page.text()).toBe("NORTH PAGE");
+  });
+  it("site names are plain lowercase words, never an address the Worker uses", () => {
+    for (const ok of ["zai-health", "a", "site2"]) expect(siteName(ok)).toBe(ok);
+    for (const no of ["", "-a", "a-", "A", "a b", "a/b", "..", "auth", "sign-in", "sites", "fonts", "index", "a".repeat(49), null]) expect(siteName(no)).toBe(null);
+    expect(siteInPath("/zai-health/")).toBe("zai-health");
+    expect(siteInPath("/%7aai-health")).toBe(null);
+  });
+});

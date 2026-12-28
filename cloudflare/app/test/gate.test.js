@@ -5,6 +5,7 @@ import { signSession } from "../src/session.js";
 const HTML = { accept: "text/html,application/xhtml+xml" };
 
 async function sessionCookie(extra = {}) {
+  await invite("x@example.org");
   const now = Math.floor(Date.now() / 1000);
   const v = await signSession(SECRET, { sub: "x@example.org", role: "cro", iat: now, exp: now + 600, ...extra });
   return `__Host-kylo_session=${v}`;

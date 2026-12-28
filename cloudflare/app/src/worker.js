@@ -1,7 +1,8 @@
 // Kylo's sign-in gate in front of the demo. Every request passes through here (assets.run_worker_first).
 import { json, redirect, secure, unavailable, logEvent } from "./http.js";
 import * as auth from "./auth.js";
-import { COOKIE, readCookie, verifySession } from "./session.js";
+import { COOKIE, clearCookie, readCookie, verifySession } from "./session.js";
+import { accessFor, siteInPath, sitePage } from "./sites.js";
 
 export { OtpGate } from "./otp.js";
 
@@ -57,7 +58,25 @@ async function route(request, env, ctx) {
     return json({ error: "unauthorized" }, 401);
   }
 
-  return secure(await env.ASSETS.fetch(request), { cache: "private, no-store" });
+  if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method_not_allowed" }, 405, { allow: "GET" });
+  if (PUBLIC_FILES.has(path)) return secure(await env.ASSETS.fetch(request), { cache: "public, max-age=3600" });
+
+  // An invite that was removed ends the visit now, not when the session runs out.
+  const access = await accessFor(env, session.sub);
+  if (!access) return wantsHtml(request) ? redirect("/sign-in", 302, { "set-cookie": clearCookie() }) : json({ error: "unauthorized" }, 401);
+
+  const name = siteInPath(path);
+  if (name && (access.staff || access.sites.includes(name))) {
+    const page = await sitePage(request, env, name);
+    if (page) return secure(page, { cache: "private, no-store" });
+  }
+  if (access.staff) return secure(await env.ASSETS.fetch(request), { cache: "private, no-store" });
+
+  // Everyone else sees their own site and nothing more. Any other address, real or not, gets the same answer,
+  // so it never says which other sites exist.
+  const home = access.sites[0];
+  if (home && name !== home && wantsHtml(request)) return redirect("/" + home);
+  return json({ error: "not_found" }, 404);
 }
 
 export default {
