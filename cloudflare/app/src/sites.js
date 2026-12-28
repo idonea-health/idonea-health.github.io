@@ -8,7 +8,7 @@
 // Adding a site is adding its folder and inviting its people. It needs no code change.
 
 // Names the Worker or the sign-in page already use. A site may not take one (scripts/predeploy.mjs checks).
-export const RESERVED = new Set(["auth", "sign-in", "sites", "fonts", "index"]);
+export const RESERVED = new Set(["auth", "sign-in", "account", "sites", "fonts", "index"]);
 
 const STAFF = "@kylohealth.ai";
 
@@ -35,4 +35,17 @@ export async function sitePage(request, env, name) {
   const url = new URL(`/sites/${name}/`, request.url);
   const res = await env.ASSETS.fetch(new Request(url, { method: request.method, headers: request.headers }));
   return res.status === 200 || res.status === 304 ? res : null;
+}
+
+// The pages a person may open, for the account page: [address, name to show]. Kylo staff get the main page and every site in
+// this deploy (scripts/predeploy.mjs writes the list); anyone else gets only the sites their own invite names.
+export async function pagesFor(request, env, access) {
+  let names = access.sites;
+  if (access.staff) {
+    const list = await env.ASSETS.fetch(new Request(new URL("/site-list.json", request.url)));
+    names = list.ok ? (await list.json()).map(siteName).filter(Boolean) : [];
+  }
+  const live = [];
+  for (const n of names) if (await sitePage(request, env, n)) live.push(["/" + n, n.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ")]);
+  return access.staff ? [["/", "Kylo demo"], ...live] : live;
 }

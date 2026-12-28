@@ -1,8 +1,8 @@
 // Kylo's sign-in gate in front of the demo. Every request passes through here (assets.run_worker_first).
-import { json, nothingToOpen, redirect, secure, unavailable, logEvent } from "./http.js";
+import { accountPage, json, nothingToOpen, redirect, secure, unavailable, logEvent } from "./http.js";
 import * as auth from "./auth.js";
 import { COOKIE, clearCookie, readCookie, verifySession } from "./session.js";
-import { accessFor, siteInPath, sitePage } from "./sites.js";
+import { accessFor, pagesFor, siteInPath, sitePage } from "./sites.js";
 
 export { OtpGate } from "./otp.js";
 
@@ -64,6 +64,8 @@ async function route(request, env, ctx) {
   // An invite that was removed ends the visit now, not when the session runs out.
   const access = await accessFor(env, session.sub);
   if (!access) return wantsHtml(request) ? redirect("/sign-in", 302, { "set-cookie": clearCookie() }) : json({ error: "unauthorized" }, 401);
+
+  if (path === "/account") return accountPage(session.sub, await pagesFor(request, env, access));
 
   const name = siteInPath(path);
   if (name && (access.staff || access.sites.includes(name))) {

@@ -36,6 +36,18 @@ export const nothingToOpen = () =>
 <form method="post" action="/auth/sign-out"><button type="submit">Sign out</button></form></main></html>`,
   { status: 404, headers: { "content-type": "text/html; charset=utf-8" } }));
 
+const text = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// Who is signed in, the pages they may open, and the way out.
+export const accountPage = (email, pages) =>
+  secure(new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Your account · Kylo</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/sign-in.css"></head><body><main class="account"><h1 class="form-heading">Your account</h1>
+<p>Signed in as <b>${text(email)}</b></p>
+${pages.length ? `<h2>Open</h2><ul>${pages.map(([to, name]) => `<li><a href="${text(to)}">${text(name)}</a></li>`).join("")}</ul>` : "<p>Your Kylo page is not ready. Please ask the person at Kylo who invited you.</p>"}
+<form method="post" action="/auth/sign-out"><button type="submit" class="btn-primary">Sign out</button></form></main></body></html>`,
+  { headers: { "content-type": "text/html; charset=utf-8" } }), { csp: true });
+
 export const busy = (seconds) =>
   json({ error: "busy", retry_after: seconds }, 429, { "retry-after": String(seconds) });
 

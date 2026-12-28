@@ -1,5 +1,5 @@
 // Refuses to deploy to production while public/index.html is still the placeholder, or while a site's folder is not right.
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { siteName } from "../src/sites.js";
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 if (html.includes("Kylo demo placeholder")) {
@@ -16,4 +16,6 @@ for (const name of names) {
   console.error(`STOP: public/sites/${name} needs a plain lowercase name and an index.html (README.md, "Add a site").`);
   process.exit(1);
 }
+// The account page reads this list to show Kylo staff every site.
+writeFileSync(new URL("../public/site-list.json", import.meta.url), JSON.stringify(names));
 console.log(names.length ? "Sites in this deploy: " + names.join(", ") : "WARNING: no site pages in public/sites. Sites that are live now will stop opening after this deploy.");

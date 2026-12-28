@@ -5,7 +5,8 @@ import { signSession } from "../src/session.js";
 import { siteName, siteInPath } from "../src/sites.js";
 
 const HTML = { accept: "text/html" };
-const PAGES = { "/": "MAIN DEMO", "/index.html": "MAIN DEMO", "/sites/north/": "NORTH PAGE", "/sites/south/": "SOUTH PAGE" };
+const PAGES = { "/": "MAIN DEMO", "/index.html": "MAIN DEMO", "/sites/north/": "NORTH PAGE", "/sites/south/": "SOUTH PAGE",
+  "/site-list.json": '["north","south","gone"]' };
 
 // Static files as Cloudflare serves them: percent-encoded letters are decoded, and a folder's index.html answers for the folder.
 const files = {
@@ -90,6 +91,35 @@ describe("each site's own page", () => {
       }
     }
   });
+  it("the account page lists only what the person may open, and signs out", async () => {
+    const links = (t) => [...t.matchAll(/<a href="([^"]*)">([^<]*)</g)].map((m) => m.slice(1).join(" "));
+    const mine = await open("/account", "north"), both = await open("/account", "north,south,gone"), none = await open("/account", "gone");
+    expect([mine.status, links(mine.text)]).toEqual([200, ["/north North"]]);
+    expect(mine.text).not.toMatch(/south/i);
+    expect(links(both.text)).toEqual(["/north North", "/south South"]);
+    expect(links(none.text)).toEqual([]);
+    expect(links((await open("/account", "1", HTML, "GET", staffEmail())).text)).toEqual(["/ Kylo demo", "/north North", "/south South"]);
+    const outside = await open("/account", "1", HTML, "GET", uniqueEmail());
+    expect(links(outside.text)).toEqual([]);
+    expect(outside.text).not.toMatch(/north|south/i);
+    expect(mine.text).toContain('<form method="post" action="/auth/sign-out">');
+    expect(mine.res.headers.get("cache-control")).toBe("no-store");
+    expect(mine.res.headers.get("content-security-policy")).toContain("default-src 'none'");
+  });
+  it("the account page needs a session and a live invite, and shows the address as text", async () => {
+    const out = await call("/account", { headers: HTML, e: siteEnv() });
+    expect([out.status, out.headers.get("location")]).toEqual([302, "/sign-in?next=%2Faccount"]);
+    expect((await open("/account", undefined)).to).toBe("/sign-in");
+    expect((await open("/account", "north", HTML, "POST")).status).toBe(405);
+    const odd = await open("/account", "north", HTML, "GET", "<img src=x>&'@practice.org");
+    expect(odd.text).toContain("&#60;img src=x&#62;&#38;&#39;@practice.org");
+    expect(odd.text).not.toContain("<img");
+  });
+  it("only staff can read the list of sites", async () => {
+    expect((await open("/site-list.json", "north", { accept: "*/*" })).status).toBe(404);
+    expect((await open("/site-list.json", "1", { accept: "*/*" }, "GET", uniqueEmail())).status).toBe(404);
+    expect((await call("/site-list.json", { e: siteEnv() })).status).toBe(401);
+  });
   it("removing an invite ends the visit at the next page", async () => {
     const r = await open("/north", undefined);
     expect([r.status, r.to]).toEqual([302, "/sign-in"]);
@@ -111,7 +141,7 @@ describe("each site's own page", () => {
   });
   it("site names are plain lowercase words, never an address the Worker uses", () => {
     for (const ok of ["zai-health", "a", "site2"]) expect(siteName(ok)).toBe(ok);
-    for (const no of ["", "-a", "a-", "A", "a b", "a/b", "..", "auth", "sign-in", "sites", "fonts", "index", "a".repeat(49), null]) expect(siteName(no)).toBe(null);
+    for (const no of ["", "-a", "a-", "A", "a b", "a/b", "..", "auth", "sign-in", "account", "sites", "fonts", "index", "a".repeat(49), null]) expect(siteName(no)).toBe(null);
     expect(siteInPath("/zai-health/")).toBe("zai-health");
     expect(siteInPath("/%7aai-health")).toBe(null);
   });

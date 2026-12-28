@@ -112,6 +112,8 @@ npx wrangler kv key put --binding INVITES --remote "name@practice.org" "<name>"
 ```
 Someone with one site who types another address is sent back to their own, and is never told which other sites exist.
 
+`/account` shows who is signed in, the pages that person may open, and Sign out. The person's name at the top of each demo opens it.
+
 **4. [FOUNDER] Set up the sending domain (Cloudflare Email Sending).** Cloudflare dashboard > Compute > Email Service >
 Email Sending > Onboard Domain > choose `kylohealth.ai`. Cloudflare adds DNS records (this is the DNS step):
 a bounce MX, an SPF TXT and a DKIM TXT, all on the `cf-bounce` subdomain, and a DMARC TXT on `_dmarc` **only if none
