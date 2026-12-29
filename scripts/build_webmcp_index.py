@@ -13,8 +13,8 @@ from bs4 import BeautifulSoup
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = [
     ("index.html", "/", "Home", "kylo site website company what is"),
-    ("how-we-do-it.html", "/how-we-do-it.html", "How we do it", "product platform how it works"),
-    ("solutions.html", "/solutions.html", "Solutions", "who for customers audiences"),
+    ("how-we-do-it.html", "/how-we-do-it.html", "How we do it", "product platform how it works population intelligence"),
+    ("solutions.html", "/solutions.html", "Who we work with", "solutions who for customers audiences"),
     ("security.html", "/security.html", "Data protection", "security privacy safety data"),
     ("company.html", "/company.html", "Company", "about team"),
     ("demo.html", "/demo.html", "Book a demo", "demo call meeting contact talk schedule"),

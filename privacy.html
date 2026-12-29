@@ -16,22 +16,28 @@
 <header class="top"><a class="logo" href="/" aria-label="Kylo Health home"><svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true" style="overflow:visible"><path d="M39 91 H9 V9 H91 V91 H61" fill="none" stroke="#2A2826" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M43 71 H29 V29 H71 V71 H57" fill="none" stroke="#2A2826" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><rect x="41" y="41" width="18" height="18" rx="3" fill="#B5733A"/></svg><span class="wm">kylo</span></a></header>
 <main class="doc">
 <h1 class="h1">Kylo Privacy Policy</h1>
-<p>Last updated November 4, 2026.</p>
-<p>Kylo Health ("Kylo") makes clinical trial pre-screening software for medical practices. This policy explains how the Kylo app handles patient information it reads from a practice's electronic health record through the ModMed FHIR API.</p>
+<p>Last updated December 29, 2026.</p>
+<p>KyloHealth Corporation, doing business as Kylo Health ("Kylo"), makes clinical trial pre-screening software for medical practices and research sites. This policy explains how Kylo handles patient information it reads from a practice's electronic health record, including through the ModMed FHIR API.</p>
 <h2>Whose data, and why</h2>
-<p>Kylo reads a practice's records only at that practice's request, and only to help its research staff find patients who may qualify for clinical trials. The practice owns its patients' data. Kylo acts as the practice's business associate under HIPAA and handles the data only as the practice's agreement allows.</p>
+<p>The practice owns its patients' data. Kylo reads a practice's records only with that practice's authorization, to help its research staff find patients who may qualify for clinical trials and to provide the other services in its written agreement. Kylo acts as a business associate under HIPAA, either for the practice or as a subcontractor to the research site the practice works with, and handles the data only as those agreements allow.</p>
 <h2>What the app accesses</h2>
-<p>Read-only access to the record types the practice approves: patients, conditions, observations, medications, procedures, encounters, allergies, diagnostic reports and documents. The app never writes to or changes the health record.</p>
+<p>Read-only access to the record types the practice approves: patients, conditions, observations, medications, procedures, encounters, allergies, diagnostic reports and documents. Through this connection the app never writes to or changes the health record.</p>
 <h2>Where the data goes</h2>
-<p>Data is exported only to systems the practice owns and controls. Kylo does not keep a copy on its own systems. Where an AI service reads scanned pages, it does so only under a Business Associate Agreement between the practice and that service, and the data is not used to train AI models.</p>
+<p>Records are stored in the United States, in the practice's own cloud account or in a Kylo account with a database, file storage and encryption key used only for that practice. The practice's agreement says which.</p>
+<p>Kylo uses an AI service to read documents. It may process them on its own servers, and only under a Business Associate Agreement that covers that service. A person confirms what it reads before anyone relies on it.</p>
+<p>When a practice's agreement ends, its records are returned or deleted as that agreement requires.</p>
+<h2>De-identified information and counts</h2>
+<p>Where a practice agrees in writing, Kylo may remove the details that identify patients, following the HIPAA standard, and use the result to improve Kylo. Kylo will not try to re-identify anyone. A practice may also agree to let Kylo combine its information with other practices' for analyses that HIPAA allows, and to let Kylo keep counts that contain no patient information.</p>
+<h2>Contact with patients</h2>
+<p>Kylo contacts patients only where the practice has agreed in writing to use Kylo's outreach tool, and only patients a study investigator has approved. Those calls and texts are made on the practice's behalf, and patients can opt out at any time.</p>
 <h2>What Kylo never does</h2>
-<p>Kylo does not sell patient data, use it for advertising, or share it with study sponsors. Sponsors may receive counts only, such as how many patients were screened. A patient's information reaches a sponsor only through the normal informed-consent process run by the practice.</p>
+<p>Kylo does not sell patient information, use it for advertising, or train AI models on records that identify patients. Kylo does not give patient records to study sponsors. With the practice's approval, sponsors may receive counts, such as how many patients were screened. A patient's information reaches a sponsor only through the normal informed-consent process run by the research site.</p>
 <h2>Security</h2>
-<p>Connections are encrypted. The app signs in with a private key that stays on the practice's computer, and access tokens expire within minutes. Logs record counts and timings, not patient details.</p>
+<p>Connections are encrypted, and stored records are encrypted. The app signs in to the health record with a private key held in protected storage, and access tokens expire within minutes. System logs record counts and timings, not patient details. Actions people take in Kylo's review tools are recorded in a separate log built to show any change.</p>
 <h2>Contact</h2>
 <p>Questions: Nilesh Kumar, nilesh@kylohealth.ai.</p>
 </main>
-<div class="foot-wrap"><footer class="foot"><span>Kylo Health</span><nav><a href="mailto:nilesh@kylohealth.ai">Contact</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></footer></div>
+<div class="foot-wrap"><footer class="foot"><span>KyloHealth Corporation</span><nav><a href="mailto:nilesh@kylohealth.ai">Contact</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></footer></div>
 </div>
 </body>
 </html>
