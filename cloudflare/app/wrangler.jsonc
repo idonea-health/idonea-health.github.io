@@ -28,7 +28,8 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OtpGate"] }],
 
-  // Invite list. A key equal to a lowercased email address. Any value (use "1"). Domain keys ("@domain.tld") invite nobody.
+  // Invite list. A key equal to a lowercased email address. Value: "1" for Kylo staff, or the name of the
+  // site the person may open (src/sites.js). Domain keys ("@domain.tld") invite nobody.
   "kv_namespaces": [
     { "binding": "INVITES", "id": "12aa0965faad44a98a4fe99515260e2b" }
   ],

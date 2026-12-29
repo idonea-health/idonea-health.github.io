@@ -673,3 +673,12 @@
       width: 40%;
     }
   }
+
+  /* The account page: who is signed in, what they may open, sign out */
+  .account { width: 100%; max-width: 26rem; margin: 16vh auto 0; padding: 0 1.5rem 3rem; font-size: 1rem; overflow-wrap: anywhere; }
+  .account h2 { margin: 2rem 0 .25rem; font-size: .875rem; font-weight: 600; color: var(--ink-secondary); }
+  .account ul { list-style: none; border-top: 1px solid var(--hairline); }
+  .account a { display: block; padding: .875rem 0; border-bottom: 1px solid var(--hairline); color: var(--ink); font-weight: 600; text-decoration: none; }
+  .account a:hover { text-decoration: underline; }
+  .account a:focus-visible { outline: 2px solid var(--ochre); outline-offset: 2px; }
+  .account form { margin-top: 2rem; }

@@ -5,8 +5,9 @@ import { signSession } from "../src/session.js";
 const HTML = { accept: "text/html,application/xhtml+xml" };
 
 async function sessionCookie(extra = {}) {
+  await invite("x@kylohealth.ai");
   const now = Math.floor(Date.now() / 1000);
-  const v = await signSession(SECRET, { sub: "x@example.org", role: "cro", iat: now, exp: now + 600, ...extra });
+  const v = await signSession(SECRET, { sub: "x@kylohealth.ai", role: "cro", iat: now, exp: now + 600, ...extra });
   return `__Host-kylo_session=${v}`;
 }
 
@@ -109,7 +110,7 @@ describe("gate with a session", () => {
       expect(r.status, v).toBe(302);
     }
     const now = Math.floor(Date.now() / 1000);
-    const other = await signSession("another-secret-another-secret-another", { sub: "x@example.org", role: "cro", iat: now, exp: now + 600 });
+    const other = await signSession("another-secret-another-secret-another", { sub: "x@kylohealth.ai", role: "cro", iat: now, exp: now + 600 });
     expect((await call("/", { headers: { ...HTML, cookie: `__Host-kylo_session=${other}` } })).status).toBe(302);
   });
   it("rejects an expired session and one with a bad role", async () => {
