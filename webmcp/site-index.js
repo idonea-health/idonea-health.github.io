@@ -24,7 +24,7 @@ export const SECTIONS = [
  {
   "name": "Home: Sponsors see counts. Never people.",
   "path": "/#data",
-  "text": "Sponsors see counts. Never people. Each practice’s records stay in their own secure space, never mixed with another’s. The practice decides which counts it shares, and small ones are hidden. How we protect data"
+  "text": "Sponsors see counts. Never people. Each practice’s records stay in their own secure space, and no practice can see another’s. The practice decides which counts it shares, and small ones are hidden. How we protect data"
  },
  {
   "name": "Home: Bring us a question.",
@@ -55,7 +55,7 @@ export const SECTIONS = [
  {
   "name": "How we do it: Getting started",
   "path": "/how-we-do-it.html#start",
-  "text": "Getting started Connect We connect to the health record your practice already uses, with your approval and under a signed agreement. Check Your coordinator compares what Kylo found with what they know. We fix what doesn’t hold up. Ask Bring a study you’re running or one you’re weighing. See who may fit, and what’s missing. Reach out Your own team talks to patients. Kylo never contacts them on its own."
+  "text": "Getting started Connect We connect to the health record your practice already uses, with your approval and under a signed agreement. Check Your coordinator compares what Kylo found with what they know. We fix what doesn’t hold up. Ask Bring a study you’re running or one you’re weighing. See who may fit, and what’s missing. Reach out Your team decides who to contact, and when. Kylo never contacts patients on its own."
  },
  {
   "name": "How we do it: Bring us a question.",
@@ -107,12 +107,12 @@ export const SECTIONS = [
  {
   "name": "Data protection: Five promises",
   "path": "/security.html#promises",
-  "text": "Five promises Each practice’s records stay separate. They sit in their own secure space under a signed agreement with the practice. No practice can see another’s. Sponsors see counts, never people. The practice decides which counts to share. A small count shows as fewer than 11, so a number can’t point to a person. A person confirms what software reads. Values read from a document stay preliminary until someone on the care team has checked them. Written rules decide fit. AI never does. Every view is recorded. Each time someone opens or acts on a patient’s record in Kylo, it goes into a log built so that changes to it show. We never sell patient records. We don’t use them for advertising, and we don’t train AI models on them."
+  "text": "Five promises Each practice’s records stay separate. They sit in their own secure space under a signed agreement with the practice. No practice can see another’s. Sponsors see counts, never people. The practice decides which counts to share. A small count shows as fewer than 11, so a number can’t point to a person. A person confirms what software reads. Values read from a document stay preliminary until someone on the care team has checked them. Written rules decide fit. AI never does. Every action is recorded. Each action a person takes in our review tools is written to a log built to show any change. We never sell patient information. We don’t use it for advertising. Where a practice agrees in writing, we may use de-identified information to improve Kylo."
  },
  {
   "name": "Data protection: What your team will ask",
   "path": "/security.html#questions",
-  "text": "What your team will ask Where are our records kept? In a separate, secure space set up for your practice alone, under a signed agreement with you. We walk your team through exactly where that is, and who can reach it, before anything is switched on. Who decides that a patient fits a trial? Written rules sort who may fit. Then a person on your team confirms it before anyone acts. Missing information is shown as missing, never as a no. Will Kylo contact our patients? Not on its own. Your care team decides who to talk to, and when. Do you train AI on patient records? No. We don’t train AI models on patient records, sell them, or use them for advertising. Which certifications do you hold? We won’t claim one before it’s earned. We’ll show your security team how Kylo is set up and where each review stands. Can our IT team review the setup? Yes, and we’d like them to. We cover access, logging and what is shared before you connect anything."
+  "text": "What your team will ask Where are our records kept? In the United States, in your own cloud account or in a Kylo account with a database, file storage and encryption key used only for your practice. Your agreement says which. We show your team who can reach it before anything is switched on. Who decides that a patient fits a trial? Written rules sort who may fit. Then a person on your team confirms it before anyone acts. Missing information is shown as missing, never as a no. Will Kylo contact our patients? Not on its own. Your care team decides who to talk to, and when. Do you train AI on patient records? Not on records that identify patients. Where a practice agrees in writing, we may use de-identified information to improve Kylo, and we never try to re-identify anyone. Which certifications do you hold? We won’t claim one before it’s earned. We’ll show your security team how Kylo is set up and where each review stands. Can our IT team review the setup? Yes, and we’d like them to. We cover access, logging and what is shared before you connect anything."
  },
  {
   "name": "Data protection: Bring your security team.",
@@ -122,7 +122,7 @@ export const SECTIONS = [
  {
   "name": "Question: Where are our records kept?",
   "path": "/security.html",
-  "text": "Where are our records kept? In a separate, secure space set up for your practice alone, under a signed agreement with you. We walk your team through exactly where that is, and who can reach it, before anything is switched on."
+  "text": "Where are our records kept? In the United States, in your own cloud account or in a Kylo account with a database, file storage and encryption key used only for your practice. Your agreement says which. We show your team who can reach it before anything is switched on."
  },
  {
   "name": "Question: Who decides that a patient fits a trial?",
@@ -137,7 +137,7 @@ export const SECTIONS = [
  {
   "name": "Question: Do you train AI on patient records?",
   "path": "/security.html",
-  "text": "Do you train AI on patient records? No. We don’t train AI models on patient records, sell them, or use them for advertising."
+  "text": "Do you train AI on patient records? Not on records that identify patients. Where a practice agrees in writing, we may use de-identified information to improve Kylo, and we never try to re-identify anyone."
  },
  {
   "name": "Question: Which certifications do you hold?",
@@ -179,13 +179,13 @@ export const SECTIONS = [
  {
   "name": "Privacy: Kylo Privacy Policy",
   "path": "/privacy.html",
-  "text": "Kylo Privacy Policy Last updated November 4, 2026. Kylo Health (\"Kylo\") makes clinical trial pre-screening software for medical practices. This policy explains how the Kylo app handles patient information it reads from a practice's electronic health record through the ModMed FHIR API. Whose data, and why Kylo reads a practice's records only at that practice's request, and only to help its research staff find patients who may qualify for clinical trials. The practice owns its patients' data. Kylo acts as the practice's business associate under HIPAA and handles the data only as the practice's agreement allows. What the app accesses Read-only access to the record types the practice approves: patients, conditions, observations, medications, procedures, encounters, allergies, diagnostic reports and documents. The app never writes to or changes the health record. Where the data goes Data is exported only to systems the practice owns and controls. Kylo does not keep a copy on its own systems. Where an AI service reads scanned pages, it does so only under a Business Associate Agreement between the practice and that service, and the data is not used to train AI models. What Kylo never does",
+  "text": "Kylo Privacy Policy Last updated December 29, 2026. KyloHealth Corporation, doing business as Kylo Health (\"Kylo\"), makes clinical trial pre-screening software for medical practices and research sites. This policy explains how Kylo handles patient information it reads from a practice's electronic health record, including through the ModMed FHIR API. Whose data, and why The practice owns its patients' data. Kylo reads a practice's records only with that practice's authorization, to help its research staff find patients who may qualify for clinical trials and to provide the other services in its written agreement. Kylo acts as a business associate under HIPAA, either for the practice or as a subcontractor to the research site the practice works with, and handles the data only as those agreements allow. What the app accesses Read-only access to the record types the practice approves: patients, conditions, observations, medications, procedures, encounters, allergies, diagnostic reports and documents. Through this connection the app never writes to or changes the health record. Where the data goes Records are stored in the United States, in the practice's own cloud account or in a Kylo ",
   "alsoAnswers": "privacy policy"
  },
  {
   "name": "Terms: Kylo Terms of Service",
   "path": "/terms.html",
-  "text": "Kylo Terms of Service Last updated November 4, 2026. Kylo Health (\"Kylo\") provides clinical trial pre-screening software to medical practices under a written agreement with each practice. That agreement, together with any Business Associate Agreement, governs the service. These terms summarize it. Use of the service Kylo is available only to practices that have signed an agreement with Kylo. It is for pre-screening potential trial participants; it does not diagnose, treat or enroll patients. Decisions stay with the practice Kylo suggests and shows its evidence. Every screening decision is made by the practice's qualified staff, who must verify information against the medical record. Values read from documents are not used until a person confirms them. Data The practice owns its patient data. Kylo accesses it read-only, only for the practice, as described in the Privacy Policy . No warranty The software is provided as is, without warranties beyond those in the practice's written agreement. Contact Nilesh Kumar, nilesh@kylohealth.ai.",
+  "text": "Kylo Terms of Service Last updated December 29, 2026. KyloHealth Corporation, doing business as Kylo Health (\"Kylo\"), provides clinical trial pre-screening software to medical practices and research sites under a written agreement with each. That agreement, together with any Business Associate Agreement, governs the service. These terms summarize it. Use of the service Kylo is available only to practices and research sites that have signed an agreement with Kylo. It is for pre-screening potential trial participants; it does not diagnose, treat or enroll patients. Decisions stay with the practice Kylo suggests and shows its evidence. Every screening decision is made by the practice's qualified staff, who must verify information against the medical record. Values read from documents are not used until a person confirms them. Data The practice owns its patient data. Kylo reads and uses it only as its written agreements allow, as described in the Privacy Policy . No warranty The software is provided as is, without warranties beyond those in the written agreement. Contact Nilesh Kumar, nilesh@kylohealth.ai.",
   "alsoAnswers": "terms of use policy"
  }
 ];
@@ -203,12 +203,12 @@ export const PROMISES = [
   "detail": "Values read from a document stay preliminary until someone on the care team has checked them. Written rules decide fit. AI never does."
  },
  {
-  "title": "Every view is recorded.",
-  "detail": "Each time someone opens or acts on a patient’s record in Kylo, it goes into a log built so that changes to it show."
+  "title": "Every action is recorded.",
+  "detail": "Each action a person takes in our review tools is written to a log built to show any change."
  },
  {
-  "title": "We never sell patient records.",
-  "detail": "We don’t use them for advertising, and we don’t train AI models on them."
+  "title": "We never sell patient information.",
+  "detail": "We don’t use it for advertising. Where a practice agrees in writing, we may use de-identified information to improve Kylo."
  }
 ];
 export const STAYS_WITH_PRACTICE = ["Names, birth dates, contact details", "Notes, scans, labs and medicines", "Which patient fits a study, and why"];
