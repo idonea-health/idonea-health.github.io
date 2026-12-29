@@ -55,6 +55,26 @@ describe("each site's own page", () => {
       expect(page.text + other.text, p).not.toMatch(/SOUTH PAGE|MAIN DEMO/);
     }
   });
+  it("a Zai Health person never sees that the Apex and GCI page exists, and the other way round", async () => {
+    const good = PAGES["/site-list.json"];
+    Object.assign(PAGES, { "/sites/zai-health/": "ZAI PAGE", "/sites/apex-gci/": "APEX PAGE", "/site-list.json": '["apex-gci","zai-health"]' });
+    try {
+      for (const [own, mine, other, words] of [["zai-health", "ZAI PAGE", "apex-gci", /apex|gci/i], ["apex-gci", "APEX PAGE", "zai-health", /zai/i]]) {
+        expect((await open("/" + own, own)).text).toBe(mine);
+        const tries = ["/", "/account", "/site-list.json", "/" + other, `/${other}/`, `/sites/${other}/`, `/sites/${other}/index.html`, `/${own}/../${other}`, `/${other}?next=/${own}`, "/" + other.toUpperCase(), "/%" + other.charCodeAt(0).toString(16) + other.slice(1)];
+        for (const path of tries) for (const headers of [HTML, { accept: "*/*" }]) {
+          const r = await open(path, own, headers);
+          expect(r.text, `${own} at ${path}`).not.toMatch(words);
+          expect(r.text, `${own} at ${path}`).not.toContain("MAIN DEMO");
+          expect((r.to || "").split("?")[0], `${own} at ${path}`).not.toContain(other);
+        }
+      }
+    } finally {
+      PAGES["/site-list.json"] = good;
+      delete PAGES["/sites/zai-health/"];
+      delete PAGES["/sites/apex-gci/"];
+    }
+  });
   it("a site that exists and one that does not get the same answer", async () => {
     const real = await open("/south", "north", { accept: "*/*" }), made = await open("/nowhere", "north", { accept: "*/*" });
     expect([real.status, real.text]).toEqual([made.status, made.text]);
